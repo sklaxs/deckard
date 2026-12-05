@@ -1,0 +1,77 @@
+# Deckard 🎞️
+
+**Atelier local de mise en page de livres photo** — comme les vieilles photos
+que Deckard garde sur son piano dans *Blade Runner*.
+
+Application web **100 % locale** : backend Python (bibliothèque standard
+uniquement, aucune dépendance à installer) + frontend HTML/CSS/JavaScript
+vanilla. Le serveur n'écoute que sur **127.0.0.1** : aucune exposition réseau.
+
+## Lancer l'application
+
+```bash
+python3 server.py --root /chemin/vers/vos/photos --port 8765
+# ou sans --root : le dossier sera demandé dans l'interface
+#   python3 server.py --port 8765
+```
+
+Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
+
+## Workflow
+
+1. **Scanner** : indiquez le dossier de vos photos. Chaque photo reçoit une
+   date (EXIF `DateTimeOriginal` → sinon date dans le nom de fichier → sinon
+   date de modification) et les **groupes chronologiques** (par mois) sont
+   créés automatiquement. Les groupes restent réordonnables (glisser-déposer).
+2. **Composer les pages** : dans un groupe, cliquez sur une carte de page pour
+   la sélectionner, puis cliquez sur des photos « non assignées » pour les y
+   ajouter, ou glissez-les. **3 à 7 photos par page** (compteur coloré :
+   rouge si hors limites), **double page** possible (jusqu'à 14, case à cocher).
+   Bouton **⚡ Répartir auto** : répartit les photos non assignées du groupe en
+   pages de 5, en respectant 3–7 par page, dans l'ordre chronologique.
+3. **Noter** : `★` = grand intérêt (0 à 3 étoiles, clic cyclique) ;
+   `🖼` = photo de moindre intérêt retenue pour la **page de couverture**
+   (liste dédiée dans la barre latérale).
+4. **Réviser** : glissez une photo d'une page vers une autre, vers les
+   « non assignées », ou **vers un autre groupe** dans la barre latérale —
+   même après coup. L'état est sauvegardé en continu (`<photos>/.deckard/state.json`)
+   et l'historique des actions permet d'**annuler** la dernière action (↩).
+5. **Exporter le livre** : crée `<photos>/export_livre/` avec **un dossier par
+   page** (`page-001 - …`, numérotés dans l'ordre des groupes puis des pages),
+   contenant les copies des photos (`01_nom.jpg`, …) et un manifeste
+   `page.json` (titre, groupe, double page, intérêt, couverture, date EXIF de
+   chaque photo), plus un dossier `couverture/` et un `index.json` global.
+   Vous pouvez ensuite éditer chaque dossier page par page, sans rien refaire.
+
+## Raccourcis et astuces
+
+- Double-clic sur un nom de groupe : renommer.
+- ↑ ↓ sur une page : changer l'ordre des pages (donc la numérotation à l'export).
+- 🗑 sur une page : la supprimer (ses photos redeviennent non assignées).
+- Champ de recherche : filtre les photos non assignées par nom.
+
+## Structure des fichiers
+
+```
+server.py            backend (scan EXIF, API JSON, état, export) — stdlib seul
+static/index.html    coquille de l'application
+static/css/style.css thème sombre moderne
+static/js/app.js     état, rendu, glisser-déposer, historique, export
+test_deckard.py      test de fumée (génère de fausses photos EXIF, teste l'API)
+```
+
+## API (localhost uniquement)
+
+| Route | Rôle |
+|---|---|
+| `GET /api/state` | état complet du projet |
+| `POST /api/state` | enregistre l'état (corps = état complet) |
+| `POST /api/scan` | `{root}` : scanne le dossier, crée les groupes chrono, renvoie l'état |
+| `GET /api/image?path=<rel>` | sert une photo (chemin restreint au dossier racine) |
+| `POST /api/export` | crée les dossiers par page + couverture + index.json |
+
+## Test
+
+```bash
+python3 test_deckard.py
+```

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deckard — Livres photo</title>
+<link rel="stylesheet" href="/static/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎞️</text></svg>">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo">🎞️</span>
+      <div>
+        <h1>Deckard</h1>
+        <p class="brand-sub">atelier de livres photo — comme les photos sur le piano</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <input id="rootInput" type="text" placeholder="Dossier des photos…" spellcheck="false">
+      <button id="scanBtn" class="btn">Scanner</button>
+      <button id="exportBtn" class="btn btn-accent">Exporter le livre</button>
+      <button id="undoBtn" class="btn btn-ghost" title="Annuler la dernière action" disabled>↩ Annuler</button>
+    </div>
+  </header>
+  <div id="statsBar" class="stats-bar"></div>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar"></aside>
+    <main id="main" class="main">
+      <div id="emptyState" class="empty-state">
+        <p class="empty-big">🎹</p>
+        <p>Indiquez le dossier de vos photos puis cliquez sur <strong>Scanner</strong>.<br>
+        Les photos seront regroupées automatiquement par mois (date EXIF), en chronologie.</p>
+      </div>
+      <div id="groupView" class="group-view hidden"></div>
+    </main>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
