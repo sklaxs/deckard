@@ -192,12 +192,16 @@ def save_state():
         root = _STATE.get("root")
         if not root:
             return False
-        os.makedirs(os.path.join(root, STATE_DIRNAME), exist_ok=True)
-        tmp = state_file(root) + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(_STATE, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, state_file(root))
-        return True
+        try:
+            os.makedirs(os.path.join(root, STATE_DIRNAME), exist_ok=True)
+            tmp = state_file(root) + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(_STATE, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, state_file(root))
+            return True
+        except OSError as e:
+            sys.stderr.write("[deckard] avertissement : etat non sauvegarde (%s)\n" % e)
+            return False
 
 
 def scan_root(root):
@@ -397,7 +401,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/scan":
             root = os.path.abspath(body.get("root") or "")
             if not root or not os.path.isdir(root):
-                return self._json({"error": "dossier invalide"}, 400)
+                return self._json({"error": "dossier invalide : indiquez le vrai chemin de vos photos (ex. /home/sklaxs/Images/famille)"}, 400)
+            try:
+                os.makedirs(os.path.join(root, STATE_DIRNAME), exist_ok=True)
+            except OSError as e:
+                return self._json({"error": "dossier non inscriptible (%s) : choisissez un dossier de photos accessible en ecriture" % e}, 400)
             load_state(root)
             state = scan_root(root)
             save_state()
@@ -432,8 +440,19 @@ def main():
     ap.add_argument("--host", default="127.0.0.1", help="adresse d'ecoute (defaut 127.0.0.1)")
     args = ap.parse_args()
     if args.root:
-        load_state(os.path.abspath(args.root))
-        scan_root(os.path.abspath(args.root))
+        root = os.path.abspath(args.root)
+        if not os.path.isdir(root):
+            sys.exit("Erreur : le dossier '%s' n'existe pas.\n"
+                     "Indiquez le VRAI chemin de vos photos, ex. :\n"
+                     "    python3 server.py --root ~/Images/ma-famille --port 8765" % root)
+        try:
+            os.makedirs(os.path.join(root, STATE_DIRNAME), exist_ok=True)
+        except OSError as e:
+            sys.exit("Erreur : impossible d'ecrire dans '%s' (%s).\n"
+                     "Choisissez un dossier de photos accessible en ecriture "
+                     "(l'etat du projet y est enregistre dans .deckard/)." % (root, e))
+        load_state(root)
+        scan_root(root)
         save_state()
     else:
         load_state("")

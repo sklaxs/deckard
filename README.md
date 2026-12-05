@@ -10,10 +10,15 @@ vanilla. Le serveur n'écoute que sur **127.0.0.1** : aucune exposition réseau.
 ## Lancer l'application
 
 ```bash
-python3 server.py --root /chemin/vers/vos/photos --port 8765
+# REMPLACEZ ~/Images/ma-famille par le VRAI chemin de votre dossier de photos :
+python3 server.py --root ~/Images/ma-famille --port 8765
 # ou sans --root : le dossier sera demandé dans l'interface
 #   python3 server.py --port 8765
 ```
+
+> ⚠️ `--root` doit pointer vers un dossier **existant et accessible en écriture**
+> (l'état du projet y est enregistré dans `.deckard/state.json`). Sinon le
+> serveur refuse de démarrer avec un message explicite.
 
 Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
 

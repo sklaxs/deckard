@@ -106,6 +106,13 @@ def main():
     assert srv.parse_exif_datetime(head) == "2023:05:11 10:30:00", srv.parse_exif_datetime(head)
     print("OK parseur EXIF")
 
+    # un --root invalide doit refuser de demarrer avec un message clair (pas de traceback)
+    bad_root = os.path.join(tmp, "n-existe-pas")
+    bad = subprocess.run([sys.executable, SERVER, "--root", bad_root, "--port", "8793"],
+                         capture_output=True, text=True, timeout=20)
+    assert bad.returncode != 0 and "n'existe pas" in bad.stderr and "Traceback" not in bad.stderr, bad
+    print("OK --root invalide : message clair, pas de traceback")
+
     proc = subprocess.Popen([sys.executable, SERVER, "--root", photos, "--port", str(PORT)],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
