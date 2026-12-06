@@ -349,11 +349,12 @@ function renderSidebar() {
     el.addEventListener("dblclick", (e) => {
       if (isPseudo || !e.target.classList.contains("gname")) return;
       const g = groupById(gid);
-      const name = prompt("Renommer le groupe :", g.name);
-      if (name && name.trim() && name !== g.name) {
-        g.name = name.trim();
-        saveSoon(); render();
-      }
+      gmPrompt("✏️ Renommer le groupe", "Nouveau nom du groupe « " + g.name + " » :", g.name, (name) => {
+        if (name && name.trim() && name.trim() !== g.name) {
+          g.name = name.trim();
+          saveSoon(); render();
+        }
+      });
     });
     el.addEventListener("dragstart", (e) => {
       if (isPseudo) { e.preventDefault(); return; }
@@ -401,12 +402,13 @@ function renderSidebar() {
   });
 
   $("#newGroupBtn").addEventListener("click", () => {
-    const name = prompt("Nom du nouveau groupe :");
-    if (!name || !name.trim()) return;
-    const g = { id: "g_" + Date.now().toString(36), name: name.trim(), order: state.groups.length };
-    state.groups.push(g);
-    pushHistory("creer-groupe", "Nouveau groupe « " + g.name + " »");
-    saveSoon(); render();
+    gmPrompt("➕ Nouveau groupe", "Nom du nouveau groupe :", "", (name) => {
+      if (!name || !name.trim()) return;
+      const g = { id: "g_" + Date.now().toString(36), name: name.trim(), order: state.groups.length };
+      state.groups.push(g);
+      saveSoon(); render();
+      toast("Groupe « " + g.name + " » créé.");
+    });
   });
 
   sb.querySelectorAll(".cover-thumbs img").forEach((img) => {
@@ -585,14 +587,50 @@ function bindTextCard(el) {
   const delBtn = el.querySelector(".qa-del");
   if (delBtn) delBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (!confirm("Supprimer définitivement ce texte ?")) return;
-    removeItemFromPages({ textId: id });
-    delete state.texts[id];
-    saveSoon(); render();
+    gmConfirm("🗑 Supprimer le texte", "Supprimer définitivement ce texte ?", () => {
+      removeItemFromPages({ textId: id });
+      delete state.texts[id];
+      saveSoon(); render();
+    }, "Supprimer");
   });
 }
 
 /* ---------------- modale de saisie de texte ---------------- */
+
+/* ---------------- modale generique (remplace confirm/prompt natifs) ---------------- */
+
+let gmOk = null;
+
+function openGenericModal(opts) {
+  $("#gmTitle").textContent = opts.title || "";
+  $("#gmText").textContent = opts.text || "";
+  const inp = $("#gmInput");
+  if (opts.input) {
+    inp.classList.remove("hidden");
+    inp.value = opts.defaultValue || "";
+  } else {
+    inp.classList.add("hidden");
+  }
+  $("#gmOk").textContent = opts.okLabel || "OK";
+  gmOk = null;
+  $("#genericModal").classList.remove("hidden");
+  if (opts.input) { inp.focus(); inp.select(); }
+}
+
+function closeGenericModal() {
+  $("#genericModal").classList.add("hidden");
+  gmOk = null;
+}
+
+function gmConfirm(title, text, onOk, okLabel) {
+  openGenericModal({ title, text, okLabel: okLabel || "Confirmer" });
+  gmOk = onOk;
+}
+
+function gmPrompt(title, text, def, onOk, okLabel) {
+  openGenericModal({ title, text, input: true, defaultValue: def, okLabel: okLabel || "Enregistrer" });
+  gmOk = onOk;
+}
 
 let textModalCtx = null;
 
@@ -824,11 +862,12 @@ function renderMain() {
         else if (act === "down") movePage(pageId, 1);
         else if (act === "del") {
           const pg = pageById(pageId);
-          if (!confirm("Supprimer la page « " + pg.title + " » ? (" + pg.photos.length + " photo(s) redeviendront non assignées)")) return;
-          pushHistory("supprimer-page", "Page « " + pg.title + " » supprimée");
-          state.pages = state.pages.filter((p) => p.id !== pageId);
-          if (ui.selectedPage === pageId) ui.selectedPage = null;
-          saveSoon(); render();
+          gmConfirm("🗑 Supprimer la page", "Supprimer la page « " + pg.title + " » ? (" +
+            pg.photos.length + " élément(s) redeviendront non assigné(s))", () => {
+            state.pages = state.pages.filter((p) => p.id !== pageId);
+            if (ui.selectedPage === pageId) ui.selectedPage = null;
+            saveSoon(); render();
+          }, "Supprimer");
         }
       });
     });
@@ -963,6 +1002,16 @@ async function init() {
     render();
     toast("Photo déplacée vers « " + dstName + " ».");
   });
+  $("#gmCancel").addEventListener("click", closeGenericModal);
+  $("#genericModal").addEventListener("click", (e) => { if (e.target.id === "genericModal") closeGenericModal(); });
+  $("#gmOk").addEventListener("click", () => {
+    const inp = $("#gmInput");
+    const val = inp.classList.contains("hidden") ? null : inp.value;
+    const fn = gmOk;
+    closeGenericModal();
+    if (fn) fn(val);
+  });
+  $("#gmInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#gmOk").click(); });
   $("#textCancel").addEventListener("click", closeTextModal);
   $("#textModal").addEventListener("click", (e) => { if (e.target.id === "textModal") closeTextModal(); });
   $("#textOk").addEventListener("click", () => {
@@ -986,6 +1035,10 @@ async function init() {
   $("#lbNext").addEventListener("click", () => lbStep(1));
   $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
   document.addEventListener("keydown", (e) => {
+    if (!$("#genericModal").classList.contains("hidden")) {
+      if (e.key === "Escape") closeGenericModal();
+      return;
+    }
     if (!$("#textModal").classList.contains("hidden")) {
       if (e.key === "Escape") closeTextModal();
       return;
