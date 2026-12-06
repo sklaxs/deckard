@@ -224,9 +224,6 @@ html, body {
 }
 .toast.error { border-color: var(--bad); }
 
-.history-list { margin: 0; padding: 0 0 0 16px; color: var(--text-dim); font-size: 12px; max-height: 140px; overflow-y: auto; }
-.history-list li { margin-bottom: 3px; }
-
 /* ---------- visionneuse (lightbox) ---------- */
 .lightbox {
   position: fixed; inset: 0; z-index: 100;
