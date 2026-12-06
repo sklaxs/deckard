@@ -267,7 +267,7 @@ function renderStats() {
     "<span>📄 <b>" + state.pages.length + "</b> pages</span>" +
     "<span>✅ <b>" + assigned + "</b> assignées</span>" +
     "<span>★ <b>" + stars + "</b> grand intérêt</span>" +
-    "<span>📕 <b>" + covers + "</b> couverture</span>" +
+    "<span>📘 <b>" + covers + "</b> couverture</span>" +
     "<span>📗 <b>" + Object.values(state.photos).filter((p) => p.backCover).length + "</b> 4ème couv.</span>";
 }
 
@@ -308,8 +308,8 @@ function renderSidebar() {
     }
     return h + '</div>';
   };
-  html += coverPanel("1ère de couverture", "📕", "cover", "",
-    "Aucune photo « 1ère de couverture ». Cliquez sur 📕 sur une photo, ou glissez-la ici.");
+  html += coverPanel("1ère de couverture", "📘", "cover", "",
+    "Aucune photo « 1ère de couverture ». Cliquez sur 📘 sur une photo, ou glissez-la ici.");
   html += coverPanel("4ème de couverture", "📗", "backCover", "back",
     "Aucune photo « 4ème de couverture ». Cliquez sur 📗 sur une photo, ou glissez-la ici.");
   sb.innerHTML = html;
@@ -419,7 +419,7 @@ function renderSidebar() {
       if (!state.photos[pid]) return;
       state.photos[pid][key] = true;
       saveSoon(); render();
-      toast((key === "cover" ? "📕 " : "📗 ") + pid.split("/").pop() + " → " +
+      toast((key === "cover" ? "📘 " : "📗 ") + pid.split("/").pop() + " → " +
         (key === "cover" ? "1ère de couverture" : "4ème de couverture") + ".");
     });
   });
@@ -440,13 +440,11 @@ function photoCard(pid, ctx) {
     // badge étoiles toujours présent et cliquable : 0 = étoile blanche, sinon ★ dorées
     '<span class="badge star badge-stars' + (rec.interest ? "" : " empty") + '" title="Note 0–5 — cliquez pour la faire évoluer (écrit la note EXIF/XMP du JPEG)">' +
     "★".repeat(Math.max(1, rec.interest || 0)) + '</span>' +
-    (rec.cover ? '<span class="badge cover" title="Couverture (recto)">📕</span>' : "") +
-    (rec.backCover ? '<span class="badge backcover" title="4ème de couverture (verso)">📗</span>' : "") +
     '</div>';
   const quick =
     '<div class="quick-actions">' +
     '<button class="qa-btn qa-preview" title="Aperçu pleine taille (🔍)">🔍</button>' +
-    '<button class="qa-btn qa-cover" title="Couverture (recto)">📕</button>' +
+    '<button class="qa-btn qa-cover" title="Couverture (recto)">📘</button>' +
     '<button class="qa-btn qa-backcover" title="4ème de couverture (verso)">📗</button>' +
     (ctx === "page" ? '<button class="qa-btn qa-out" title="Retirer de la page">↩</button>' : "") +
     '</div>';
@@ -802,7 +800,7 @@ function renderLb() {
     "<b>" + esc(pid) + "</b>" +
     (rec.date ? " · 📅 " + esc(rec.date) : "") +
     (rec.interest ? " · " + "★".repeat(rec.interest) : "") +
-    (rec.cover ? " · 📕 couverture" : "") +
+    (rec.cover ? " · 📘 couverture" : "") +
     (rec.backCover ? " · 📗 4ème couv." : "") +
     (rec.note ? "<br><span class='lb-note'>💬 " + esc(rec.note) + "</span>" : "") +
     " <span class='lb-count'>" + (lb.i + 1) + " / " + lb.list.length + "</span>";

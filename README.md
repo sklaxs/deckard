@@ -43,10 +43,10 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    (paquet XMP, écriture atomique) — le commentaire `dc:description` /
    `UserComment` s'affiche en infobulle. Le **badge ★ en haut à gauche de chaque
    tuile** fait évoluer la note au clic (0 → 1 → … → 5 → 0 ; à 0, l'étoile est
-   **blanche**, sinon dorée). `📕` (livre bleu) = photo de moindre intérêt retenue
+   **blanche**, sinon dorée). `📘` (livre bleu) = photo de moindre intérêt retenue
    pour la **1ère de couverture (recto)**, `📗` (livre vert) = **4ème de couverture
    (verso)** — bouton complémentaire en **vert clair** ; une photo cochée aux deux
-   a une bordure **mixte bleu clair + vert clair**. Deux panneaux dédiés (📕/📗)
+   a une bordure **mixte bleu clair + vert clair**. Deux panneaux dédiés (📘/📗)
    dans la barre latérale, **cibles de glisser-déposer** : poser une photo dessus la
    coche automatiquement. `🔍` = **aperçu pleine taille** (visionneuse : `Échap`
    ferme, `←`/`→` naviguent).
