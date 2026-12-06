@@ -30,10 +30,12 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    créés automatiquement. Les groupes restent réordonnables (glisser-déposer).
 2. **Composer les pages** : dans un groupe, cliquez sur une carte de page pour
    la sélectionner, puis cliquez sur des photos « non assignées » pour les y
-   ajouter, ou glissez-les. **3 à 7 photos par page** (compteur coloré :
-   rouge si hors limites), **double page** possible (jusqu'à 14, case à cocher).
-   Bouton **⚡ Répartir auto** : répartit les photos non assignées du groupe en
-   pages de 5, en respectant 3–7 par page, dans l'ordre chronologique.
+   ajouter, ou glissez-les. **3 à 7 photos par page** conseillées (compteur
+   coloré : rouge si hors limites), **double page** possible (14 conseillées).
+   La **surcharge est autorisée** : ajouter au-delà de la limite n'est plus
+   bloquant, juste signalé (toast + compteur rouge). Bouton **⚡ Répartir auto** :
+   répartit les photos non assignées du groupe en pages de 5, en respectant
+   3–7 par page, dans l'ordre chronologique.
 3. **Noter** : `★` = grand intérêt, **note de 0 à 5 étoiles alignée sur la note
    EXIF/XMP du fichier** (`xmp:Rating` / `MicrosoftPhoto:Rating`, celle de
    Lightroom/Explorateur) : à l'import, la note présente dans le fichier est
@@ -44,8 +46,12 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    `🔍` = **aperçu pleine taille** (visionneuse : `Échap` ferme, `←`/`→` naviguent).
 4. **Réviser** : glissez une photo d'une page vers une autre, vers les
    « non assignées », ou **vers un autre groupe** dans la barre latérale —
-   même après coup. L'état est sauvegardé en continu (`<photos>/.deckard/state.json`)
-   et l'historique des actions permet d'**annuler** la dernière action (↩).
+   même après coup. L'état est sauvegardé en continu (`<photos>/.deckard/state.json`).
+   La vue **📥 Non assignées** (en haut de la barre latérale) regroupe toutes les
+   photos non encore placées dans une page, tous groupes confondus ; on peut les
+   filtrer par nom **et par note (étoiles)** grâce au sélecteur ★ de la barre d'outils,
+   et les déplacer vers un groupe par glisser-déposer. **Fusion de groupes** :
+   bouton 🔀 sur un groupe → choisir le groupe cible (photos et pages déplacées).
 5. **Exporter le livre** : crée `<photos>/export_livre/` avec **un dossier par
    page** (`page-001 - …`, numérotés dans l'ordre des groupes puis des pages),
    contenant les copies des photos (`01_nom.jpg`, …) et un manifeste
@@ -55,10 +61,10 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
 
 ## Raccourcis et astuces
 
-- Double-clic sur un nom de groupe : renommer.
+- Double-clic sur un nom de groupe : renommer. 🔀 sur un groupe : le fusionner dans un autre.
 - ↑ ↓ sur une page : changer l'ordre des pages (donc la numérotation à l'export).
 - 🗑 sur une page : la supprimer (ses photos redeviennent non assignées).
-- Champ de recherche : filtre les photos non assignées par nom.
+- Champ de recherche + sélecteur ★ : filtrent les photos non assignées par nom et par note.
 
 ## Structure des fichiers
 
@@ -66,7 +72,7 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
 server.py            backend (scan EXIF, API JSON, état, export) — stdlib seul
 static/index.html    coquille de l'application
 static/css/style.css thème sombre moderne
-static/js/app.js     état, rendu, glisser-déposer, historique, export
+static/js/app.js     état, rendu, glisser-déposer, fusion de groupes, filtres, export
 test_deckard.py      test de fumée (génère de fausses photos EXIF, teste l'API)
 ```
 
