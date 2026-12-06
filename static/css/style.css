@@ -115,6 +115,11 @@ html, body {
 .cover-panel {
   margin-top: 10px; padding: 10px; border-radius: var(--radius);
   background: var(--bg-card); border: 1px dashed var(--border);
+  transition: border-color .12s, background .12s;
+}
+.cover-panel.drag-over {
+  border-style: solid; border-color: var(--accent);
+  background: rgba(245, 185, 66, .09);
 }
 .cover-panel h3 { margin: 0 0 8px; font-size: 13px; }
 .cover-panel .cover-empty { color: var(--text-dim); font-size: 12px; margin: 0; }

@@ -296,7 +296,7 @@ function renderSidebar() {
 
   const coverPanel = (title, icon, key, imgCls, hint) => {
     const ids = Object.keys(state.photos).filter((p) => state.photos[p][key]);
-    let h = '<div class="cover-panel"><h3>' + icon + ' ' + title + ' (' + ids.length + ')</h3>';
+    let h = '<div class="cover-panel" data-coverkey="' + key + '" title="Glissez une photo ici pour la mettre en ' + title + '"><h3>' + icon + ' ' + title + ' (' + ids.length + ')</h3>';
     if (!ids.length) {
       h += '<p class="cover-empty">' + hint + '</p>';
     } else {
@@ -308,10 +308,10 @@ function renderSidebar() {
     }
     return h + '</div>';
   };
-  html += coverPanel("Page de couverture", "📕", "cover", "",
-    "Aucune photo « couverture ». Cliquez sur 📕 sur une photo de moindre intérêt.");
+  html += coverPanel("1ère de couverture", "📕", "cover", "",
+    "Aucune photo « 1ère de couverture ». Cliquez sur 📕 sur une photo, ou glissez-la ici.");
   html += coverPanel("4ème de couverture", "📗", "backCover", "back",
-    "Aucune photo « 4ème de couverture ». Cliquez sur 📗 sur une photo.");
+    "Aucune photo « 4ème de couverture ». Cliquez sur 📗 sur une photo, ou glissez-la ici.");
   sb.innerHTML = html;
 
   sb.querySelectorAll(".group-item").forEach((el) => {
@@ -397,6 +397,30 @@ function renderSidebar() {
       ui.selectedGroup = gid;
       render();
       $("#main").scrollTop = 0;
+    });
+  });
+
+  // glisser-déposer une photo sur un panneau de couverture = la cocher (recto/verso)
+  sb.querySelectorAll(".cover-panel").forEach((panel) => {
+    const key = panel.dataset.coverkey;
+    panel.addEventListener("dragover", (e) => {
+      if (e.dataTransfer.types.includes("application/x-deckard-photo")) {
+        e.preventDefault();
+        panel.classList.add("drag-over");
+      }
+    });
+    panel.addEventListener("dragleave", () => panel.classList.remove("drag-over"));
+    panel.addEventListener("drop", (e) => {
+      e.preventDefault();
+      panel.classList.remove("drag-over");
+      const raw = e.dataTransfer.getData("application/x-deckard-photo");
+      if (!raw) return;
+      const pid = JSON.parse(raw).photo;
+      if (!state.photos[pid]) return;
+      state.photos[pid][key] = true;
+      saveSoon(); render();
+      toast((key === "cover" ? "📕 " : "📗 ") + pid.split("/").pop() + " → " +
+        (key === "cover" ? "1ère de couverture" : "4ème de couverture") + ".");
     });
   });
 }
