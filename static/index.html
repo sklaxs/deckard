@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deckard — Livres photo</title>
+<link rel="stylesheet" href="/static/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎞️</text></svg>">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo">🎞️</span>
+      <div>
+        <h1>Deckard</h1>
+        <p class="brand-sub">Atelier livre photo</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <input id="rootInput" type="text" placeholder="Dossier des photos…" spellcheck="false">
+      <button id="scanBtn" class="btn">Scanner</button>
+      <button id="saveBtn" class="btn" title="Écrit deckard-projet.json à la racine du dossier (sans copier les images)">💾 Sauvegarder</button>
+      <button id="exportBtn" class="btn btn-accent">Exporter le livre</button>
+    </div>
+  </header>
+  <div id="statsBar" class="stats-bar"></div>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar"></aside>
+    <main id="main" class="main">
+      <div id="emptyState" class="empty-state">
+        <p class="empty-big">🎹</p>
+        <p>Indiquez le dossier de vos photos puis cliquez sur <strong>Scanner</strong>.<br>
+        Les photos seront regroupées automatiquement par mois (date EXIF), en chronologie.</p>
+      </div>
+      <div id="groupView" class="group-view hidden"></div>
+    </main>
+  </div>
+  <div id="mergeModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3>🔀 Fusionner des groupes</h3>
+      <p class="modal-sub" id="mergeSub"></p>
+      <div class="merge-list" id="mergeList"></div>
+      <label class="modal-label">Nom du groupe fusionné :
+        <input type="text" id="mergeName" spellcheck="false">
+      </label>
+      <div class="modal-actions">
+        <button class="btn" id="mergeCancel">Annuler</button>
+        <button class="btn btn-accent" id="mergeOk">Fusionner</button>
+      </div>
+    </div>
+  </div>
+  <div id="moveModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3>📁 Déplacer la photo</h3>
+      <p class="modal-sub" id="moveSub"></p>
+      <div class="merge-list" id="moveList"></div>
+      <div class="modal-actions">
+        <button class="btn" id="moveCancel">Annuler</button>
+        <button class="btn btn-accent" id="moveOk">Déplacer</button>
+      </div>
+    </div>
+  </div>
+  <div id="textModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3>💬 Tuile de texte</h3>
+      <p class="modal-sub" id="textSub"></p>
+      <textarea id="textInput" rows="5" placeholder="Texte de la tuile…"></textarea>
+      <div class="modal-actions">
+        <button class="btn" id="textCancel">Annuler</button>
+        <button class="btn btn-accent" id="textOk">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+  <div id="genericModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3 id="gmTitle"></h3>
+      <p class="modal-sub" id="gmText"></p>
+      <input type="text" id="gmInput" class="hidden" spellcheck="false">
+      <div class="modal-actions">
+        <button class="btn" id="gmCancel">Annuler</button>
+        <button class="btn btn-accent" id="gmOk">OK</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+  <div id="lightbox" class="lightbox hidden">
+    <button class="lb-btn lb-close" id="lbClose" title="Fermer (Échap)">✕</button>
+    <button class="lb-btn lb-prev" id="lbPrev" title="Précédente (←)">‹</button>
+    <img id="lbImg" alt="aperçu pleine taille">
+    <button class="lb-btn lb-next" id="lbNext" title="Suivante (→)">›</button>
+    <div class="lb-caption" id="lbCaption"></div>
+  </div>
+</div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
