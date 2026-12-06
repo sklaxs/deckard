@@ -29,6 +29,7 @@ IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif",
 BROWSER_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}
 STATE_DIRNAME = ".deckard"
 STATE_FILENAME = "state.json"
+PROJECT_FILENAME = "deckard-projet.json"  # sauvegarde explicite a la racine du dossier photos
 DEFAULT_EXPORT_DIR = "export_livre"
 
 CONTENT_TYPES = {
@@ -321,22 +322,51 @@ def state_file(root):
     return os.path.join(root, STATE_DIRNAME, STATE_FILENAME)
 
 
+def project_file(root):
+    return os.path.join(root, PROJECT_FILENAME)
+
+
 def load_state(root):
+    """Charge l'etat : .deckard/state.json d'abord, sinon deckard-projet.json
+    (sauvegarde explicite a la racine) pour pouvoir reprendre le travail plus tard."""
     global _STATE
     with _LOCK:
-        path = state_file(root) if root else None
-        if path and os.path.isfile(path):
-            try:
-                with open(path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                if isinstance(data, dict) and data.get("root"):
-                    _STATE = data
-                    return _STATE
-            except (OSError, ValueError):
-                pass
+        candidates = []
+        if root:
+            candidates.append(state_file(root))
+            candidates.append(project_file(root))
+        for path in candidates:
+            if path and os.path.isfile(path):
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    if isinstance(data, dict) and data.get("root"):
+                        _STATE = data
+                        return _STATE
+                except (OSError, ValueError):
+                    pass
         _STATE = {"version": 1, "root": root or "", "groups": [], "pages": [],
                   "photos": {}, "history": []}
         return _STATE
+
+
+def save_project_file():
+    """Ecrit deckard-projet.json a la racine du dossier photos (sans copier d'images)."""
+    with _LOCK:
+        root = _STATE.get("root")
+        if not root:
+            return None
+        data = {k: _STATE.get(k) for k in ("version", "root", "groups", "pages", "photos")}
+        data["app"] = "Deckard"
+        data["saved_at"] = datetime.now().isoformat(timespec="seconds")
+        data["counts"] = {"photos": len(_STATE.get("photos", {})),
+                          "groups": len(_STATE.get("groups", [])),
+                          "pages": len(_STATE.get("pages", []))}
+        tmp = project_file(root) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, project_file(root))
+        return project_file(root)
 
 
 def save_state():
@@ -601,6 +631,18 @@ class Handler(BaseHTTPRequestHandler):
                     sys.stderr.write("[deckard] note non ecrite dans %s (%s)\n" % (pid, e))
             save_state()
             return self._json({"ok": True, "interest": interest, "fileWritten": written})
+        if url.path == "/api/save-project":
+            root = _STATE.get("root")
+            if not root:
+                return self._json({"error": "aucun dossier de photos defini"}, 400)
+            try:
+                path = save_project_file()
+            except OSError as e:
+                return self._json({"error": "ecriture impossible : %s" % e}, 400)
+            return self._json({"ok": True, "path": path,
+                               "photos": len(_STATE.get("photos", {})),
+                               "groups": len(_STATE.get("groups", [])),
+                               "pages": len(_STATE.get("pages", []))})
         if url.path == "/api/export":
             root = _STATE.get("root")
             if not root:

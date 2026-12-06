@@ -224,6 +224,42 @@ html, body {
 }
 .toast.error { border-color: var(--bad); }
 
+/* ---------- modale (fusion de groupes) ---------- */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 90;
+  background: rgba(5, 6, 10, .72);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 20px 22px; width: 440px; max-width: 92vw;
+}
+.modal h3 { margin: 0 0 6px; font-size: 17px; }
+.modal-sub { color: var(--text-dim); font-size: 13px; margin: 0 0 12px; }
+.merge-list {
+  max-height: 230px; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px;
+}
+.merge-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; cursor: pointer; border-bottom: 1px solid var(--border);
+}
+.merge-item:last-child { border-bottom: none; }
+.merge-item:hover { background: var(--bg-hover); }
+.merge-item.selected { background: rgba(110, 168, 254, .13); }
+.merge-item input { accent-color: var(--accent-2); }
+.merge-item .mi-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.merge-item .mi-count { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+.modal-label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 14px; }
+.modal-label input {
+  display: block; width: 100%; margin-top: 6px; padding: 8px 10px;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg-soft); color: var(--text);
+}
+.modal-label input:focus { outline: 2px solid var(--accent-2); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
 /* ---------- visionneuse (lightbox) ---------- */
 .lightbox {
   position: fixed; inset: 0; z-index: 100;

@@ -51,8 +51,16 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    photos non encore placées dans une page, tous groupes confondus ; on peut les
    filtrer par nom **et par note (étoiles)** grâce au sélecteur ★ de la barre d'outils,
    et les déplacer vers un groupe par glisser-déposer. **Fusion de groupes** :
-   bouton 🔀 sur un groupe → choisir le groupe cible (photos et pages déplacées).
-5. **Exporter le livre** : crée `<photos>/export_livre/` avec **un dossier par
+   bouton 🔀 sur un groupe → **modale dans le thème de l'app** : liste scrollable des
+   autres groupes à cocher, plus un champ « Nom du groupe fusionné » pré-rempli avec le
+   nom actuel (renommable) ; photos et pages sont déplacées dans le groupe cible.
+5. **Sauvegarder / reprendre** : le bouton **💾 Sauvegarder** écrit
+   `deckard-projet.json` **à la racine du dossier de photos** (état complet du
+   travail : groupes, pages, notes, couvertures — **sans copier les images**).
+   Re-scannez simplement ce dossier plus tard pour tout retrouver (l'état est
+   aussi auto-sauvegardé en continu dans `.deckard/state.json` ; à défaut,
+   `deckard-projet.json` sert de reprise).
+6. **Exporter le livre** : crée `<photos>/export_livre/` avec **un dossier par
    page** (`page-001 - …`, numérotés dans l'ordre des groupes puis des pages),
    contenant les copies des photos (`01_nom.jpg`, …) et un manifeste
    `page.json` (titre, groupe, double page, intérêt, couverture, date EXIF de
@@ -61,7 +69,7 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
 
 ## Raccourcis et astuces
 
-- Double-clic sur un nom de groupe : renommer. 🔀 sur un groupe : le fusionner dans un autre.
+- Double-clic sur un nom de groupe : renommer. 🔀 sur un groupe : modale de fusion (cible + renommage).
 - ↑ ↓ sur une page : changer l'ordre des pages (donc la numérotation à l'export).
 - 🗑 sur une page : la supprimer (ses photos redeviennent non assignées).
 - Champ de recherche + sélecteur ★ : filtrent les photos non assignées par nom et par note.
@@ -84,6 +92,7 @@ test_deckard.py      test de fumée (génère de fausses photos EXIF, teste l'AP
 | `POST /api/state` | enregistre l'état (corps = état complet) |
 | `POST /api/scan` | `{root}` : scanne le dossier, crée les groupes chrono, importe les notes EXIF/XMP, renvoie l'état |
 | `POST /api/rate` | `{path, interest}` : note 0–5 dans l'état + réécrit `xmp:Rating` dans le JPEG (`fileWritten`) |
+| `POST /api/save-project` | écrit `deckard-projet.json` à la racine du dossier (sans copier d'images) |
 | `GET /api/image?path=<rel>` | sert une photo (chemin restreint au dossier racine) |
 | `POST /api/export` | crée les dossiers par page + couverture + index.json |
 

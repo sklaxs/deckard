@@ -211,6 +211,18 @@ def main():
         assert os.path.isfile(os.path.join(exp, "index.json"))
         print("OK export : dossier par page + page.json + couverture + index.json ->", res["dossier"])
 
+        # sauvegarde explicite du projet en JSON a la racine (sans copier d'images)
+        code, r = http("POST", "/api/save-project", {})
+        assert code == 200 and r["ok"] and r["pages"] == 1, r
+        pfile = os.path.join(photos, "deckard-projet.json")
+        assert os.path.isfile(pfile)
+        with open(pfile, encoding="utf-8") as f:
+            proj = json.load(f)
+        assert proj["app"] == "Deckard" and proj["counts"]["photos"] == 17
+        assert any(p["id"] == "p1" for p in proj["pages"])
+        assert proj["photos"][mais[0]]["interest"] == 3
+        print("OK /api/save-project : deckard-projet.json a la racine du dossier")
+
         # /api/rate : ecrit la note dans le XMP du JPEG + met a jour l'etat
         code, r = http("POST", "/api/rate", {"path": "note4.jpg", "interest": 5})
         assert code == 200 and r["ok"] and r["fileWritten"] is True, r
@@ -232,6 +244,13 @@ def main():
         assert st2["photos"]["note4.jpg"]["interest"] == 5
         assert "p1" in [p["id"] for p in st2["pages"]]
         print("OK re-scan : annotations conservees, note EXIF relue (5 etoiles)")
+
+        # restauration : sans .deckard/state.json, on repart de deckard-projet.json
+        shutil.rmtree(os.path.join(photos, ".deckard"), ignore_errors=True)
+        st3 = srv.load_state(photos)
+        assert any(p["id"] == "p1" for p in st3["pages"]), "projet non restaure"
+        assert st3["photos"][mais[0]]["interest"] == 3
+        print("OK restauration du projet depuis deckard-projet.json (sans .deckard)")
 
         print("\nTOUS LES TESTS PASSENT ✔  (dossier de test : %s)" % tmp)
     finally:

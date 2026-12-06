@@ -110,13 +110,47 @@ function addToPage(pid, pageId) {
   saveSoon(); render();
 }
 
-function mergeGroups(srcId, dstId) {
+let mergeSrc = null;
+
+function openMergeModal(srcId) {
+  const src = groupById(srcId);
+  if (!src) return;
+  mergeSrc = srcId;
+  const others = [...state.groups].sort((a, b) => a.order - b.order).filter((g) => g.id !== srcId);
+  if (!others.length) { toast("Aucun autre groupe à fusionner.", true); return; }
+  $("#mergeSub").textContent = "Fusionner « " + src.name + " » (" + groupPhotos(srcId).length +
+    " photos, " + groupPages(srcId).length + " pages) avec :";
+  $("#mergeList").innerHTML = others.map((g, i) =>
+    '<label class="merge-item' + (i === 0 ? " selected" : "") + '">' +
+    '<input type="radio" name="mergeTarget" value="' + esc(g.id) + '"' + (i === 0 ? " checked" : "") + '>' +
+    '<span class="mi-name">' + esc(g.name) + '</span>' +
+    '<span class="mi-count">' + groupPhotos(g.id).length + " 📷 · " + groupPages(g.id).length + " 📄</span></label>"
+  ).join("");
+  $("#mergeList").querySelectorAll(".merge-item").forEach((el) => {
+    el.addEventListener("click", () => {
+      $("#mergeList").querySelectorAll(".merge-item").forEach((x) => x.classList.remove("selected"));
+      el.classList.add("selected");
+      el.querySelector("input").checked = true;
+    });
+  });
+  $("#mergeName").value = src.name;  // nom du groupe actuel par défaut, renommable
+  $("#mergeModal").classList.remove("hidden");
+  const nameInput = $("#mergeName");
+  nameInput.focus();
+  nameInput.select();
+}
+
+function closeMergeModal() {
+  $("#mergeModal").classList.add("hidden");
+  mergeSrc = null;
+}
+
+function mergeGroups(srcId, dstId, newName) {
   const src = groupById(srcId), dst = groupById(dstId);
   if (!src || !dst || srcId === dstId) return;
   const nPhotos = groupPhotos(srcId).length;
   const srcPages = state.pages.filter((p) => p.groupId === srcId);
-  if (!confirm("Fusionner « " + src.name + " » dans « " + dst.name + " » ?\n" +
-      nPhotos + " photo(s) et " + srcPages.length + " page(s) seront déplacées dans « " + dst.name + " ».")) return;
+  const oldDstName = dst.name;
   for (const pid of Object.keys(state.photos)) {
     if (state.photos[pid].groupId === srcId) state.photos[pid].groupId = dstId;
   }
@@ -124,29 +158,15 @@ function mergeGroups(srcId, dstId) {
   let order = dstPages.length ? Math.max(...dstPages.map((p) => p.order)) + 1 : 0;
   for (const pg of srcPages) { pg.groupId = dstId; pg.order = order++; }
   state.groups = state.groups.filter((g) => g.id !== srcId);
+  if (newName && newName.trim()) dst.name = newName.trim();
   if (ui.selectedGroup === srcId) {
     ui.selectedGroup = dstId;
     const pages = groupPages(dstId);
     ui.selectedPage = pages.length ? pages[0].id : null;
   }
   saveSoon(); render();
-  toast("Fusion effectuée : « " + src.name + " » → « " + dst.name + " » (" +
-    nPhotos + " photos, " + srcPages.length + " pages).");
-}
-
-function mergeGroupPrompt(srcId) {
-  const src = groupById(srcId);
-  if (!src) return;
-  const others = [...state.groups].sort((a, b) => a.order - b.order).filter((g) => g.id !== srcId);
-  if (!others.length) { toast("Aucun autre groupe à fusionner.", true); return; }
-  const list = others.map((g, i) =>
-    (i + 1) + ". " + g.name + " (" + groupPhotos(g.id).length + " photos, " +
-    groupPages(g.id).length + " pages)").join("\n");
-  const n = prompt("Fusionner « " + src.name + " » dans quel groupe ?\n\n" + list + "\n\nNuméro du groupe cible :", "1");
-  if (!n) return;
-  const idx = parseInt(n, 10) - 1;
-  if (isNaN(idx) || idx < 0 || idx >= others.length) { toast("Numéro invalide.", true); return; }
-  mergeGroups(srcId, others[idx].id);
+  toast("Fusion effectuée : « " + src.name + " » + « " + oldDstName + " » → « " + dst.name +
+    " » (" + nPhotos + " photos, " + srcPages.length + " pages déplacées).");
 }
 
 function removeFromPage(pid) {
@@ -321,7 +341,7 @@ function renderSidebar() {
   sb.querySelectorAll(".gmerge").forEach((b) => {
     b.addEventListener("click", (e) => {
       e.stopPropagation();
-      mergeGroupPrompt(b.dataset.gid);
+      openMergeModal(b.dataset.gid);
     });
   });
 
@@ -660,6 +680,18 @@ async function scan() {
   }
 }
 
+async function saveProject() {
+  await saveNow();
+  try {
+    const r = await api("/api/save-project", { method: "POST", body: {} });
+    toast("💾 Configuration sauvegardée : " + r.path + " (" + r.photos + " photos, " +
+      r.groups + " groupes, " + r.pages + " pages) — sans copier les images. " +
+      "Re-scannez ce dossier plus tard pour tout retrouver.");
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
 async function exportBook() {
   await saveNow();
   try {
@@ -707,13 +739,28 @@ function lbStep(d) {
 
 async function init() {
   $("#scanBtn").addEventListener("click", scan);
+  $("#saveBtn").addEventListener("click", saveProject);
   $("#exportBtn").addEventListener("click", exportBook);
   $("#rootInput").addEventListener("keydown", (e) => { if (e.key === "Enter") scan(); });
+  $("#mergeCancel").addEventListener("click", closeMergeModal);
+  $("#mergeModal").addEventListener("click", (e) => { if (e.target.id === "mergeModal") closeMergeModal(); });
+  $("#mergeOk").addEventListener("click", () => {
+    const sel = document.querySelector('input[name="mergeTarget"]:checked');
+    if (!sel || mergeSrc === null) { toast("Sélectionnez un groupe cible.", true); return; }
+    const name = $("#mergeName").value.trim() || (groupById(mergeSrc) || {}).name || "";
+    const srcId = mergeSrc;
+    closeMergeModal();
+    mergeGroups(srcId, sel.value, name);
+  });
   $("#lbClose").addEventListener("click", closeLightbox);
   $("#lbPrev").addEventListener("click", () => lbStep(-1));
   $("#lbNext").addEventListener("click", () => lbStep(1));
   $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
   document.addEventListener("keydown", (e) => {
+    if (!$("#mergeModal").classList.contains("hidden")) {
+      if (e.key === "Escape") closeMergeModal();
+      return;
+    }
     if ($("#lightbox").classList.contains("hidden")) return;
     if (e.key === "Escape") closeLightbox();
     else if (e.key === "ArrowLeft") lbStep(-1);

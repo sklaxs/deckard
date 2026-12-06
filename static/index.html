@@ -20,6 +20,7 @@
     <div class="topbar-actions">
       <input id="rootInput" type="text" placeholder="Dossier des photos…" spellcheck="false">
       <button id="scanBtn" class="btn">Scanner</button>
+      <button id="saveBtn" class="btn" title="Écrit deckard-projet.json à la racine du dossier (sans copier les images)">💾 Sauvegarder</button>
       <button id="exportBtn" class="btn btn-accent">Exporter le livre</button>
     </div>
   </header>
@@ -34,6 +35,20 @@
       </div>
       <div id="groupView" class="group-view hidden"></div>
     </main>
+  </div>
+  <div id="mergeModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3>🔀 Fusionner des groupes</h3>
+      <p class="modal-sub" id="mergeSub"></p>
+      <div class="merge-list" id="mergeList"></div>
+      <label class="modal-label">Nom du groupe fusionné :
+        <input type="text" id="mergeName" spellcheck="false">
+      </label>
+      <div class="modal-actions">
+        <button class="btn" id="mergeCancel">Annuler</button>
+        <button class="btn btn-accent" id="mergeOk">Fusionner</button>
+      </div>
+    </div>
   </div>
   <div id="toast" class="toast hidden"></div>
   <div id="lightbox" class="lightbox hidden">
