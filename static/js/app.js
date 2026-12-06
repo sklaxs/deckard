@@ -555,7 +555,7 @@ function textCard(id, ctx) {
   return '<div class="photo-card tile-text" draggable="true" data-textid="' + esc(id) + '" data-ctx="' + ctx + '" title="' + esc(txt) + '">' +
     '<div class="tile-text-body">' + esc(txt) + '</div>' +
     '<div class="quick-actions">' +
-    '<button class="qa-btn qa-edit" title="Éditer le texte">…</button>' +
+    '<button class="qa-btn qa-edit" title="Éditer le texte">💬</button>' +
     '<button class="qa-btn qa-del" title="Supprimer ce texte">🗑</button>' +
     '</div></div>';
 }
