@@ -8,8 +8,9 @@
   --text-dim: #9aa3b5;
   --accent: #f5b942;
   --accent-2: #6ea8fe;
-  --backcover: #86efac;          /* vert clair : 4eme de couverture */
-  --cover-both: #7acbd5;         /* melange bleu clair + vert clair (recto + verso) */
+  --cover: #030bfc;              /* bleu : 1ere de couverture (recto) */
+  --backcover: #3dfc03;          /* vert : 4eme de couverture (verso) */
+  --cover-both: #03e3fc;         /* turquoise : recto + verso cochés tous les deux */
   --good: #4ade80;
   --warn: #fbbf24;
   --bad: #f87171;
@@ -126,7 +127,7 @@ html, body {
 .cover-thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
 .cover-thumbs img {
   width: 44px; height: 44px; object-fit: cover; border-radius: 6px;
-  border: 2px solid var(--accent-2); cursor: pointer;
+  border: 2px solid var(--cover); cursor: pointer;
 }
 .cover-thumbs img.back { border-color: var(--backcover); }
 
@@ -164,7 +165,7 @@ html, body {
 .photo-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 .photo-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-card.starred { border-color: var(--accent); }
-.photo-card.covered { border-color: var(--accent-2); }
+.photo-card.covered { border-color: var(--cover); }
 .photo-card.backcovered { border-color: var(--backcover); }
 .photo-card.covered.backcovered { border-color: var(--cover-both); }
 .photo-card.in-page { opacity: .92; }
@@ -182,7 +183,7 @@ html, body {
 }
 .badge.star { color: var(--accent); cursor: pointer; }
 .badge.star.empty { color: #ffffff; }  /* 0 étoile = étoile blanche cliquable */
-.badge.cover { color: var(--accent-2); }
+.badge.cover { color: var(--cover); }
 .badge.backcover { color: var(--backcover); }
 .photo-card .quick-actions {
   position: absolute; top: 6px; right: 6px; display: flex; flex-direction: column; gap: 4px;
