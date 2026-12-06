@@ -111,6 +111,33 @@ function addToPage(pid, pageId) {
 }
 
 let mergeSrc = null;
+let movePid = null;
+
+function openMoveModal(pid) {
+  movePid = pid;
+  const groups = [...state.groups].sort((a, b) => a.order - b.order);
+  if (!groups.length) { toast("Aucun groupe — créez-en un d'abord.", true); return; }
+  $("#moveSub").textContent = "Déplacer « " + pid + " » vers le groupe :";
+  $("#moveList").innerHTML = groups.map((g, i) =>
+    '<label class="merge-item' + (i === 0 ? " selected" : "") + '">' +
+    '<input type="radio" name="moveTarget" value="' + esc(g.id) + '"' + (i === 0 ? " checked" : "") + '>' +
+    '<span class="mi-name">' + esc(g.name) + '</span>' +
+    '<span class="mi-count">' + groupPhotos(g.id).length + ' 📷</span></label>'
+  ).join("");
+  $("#moveList").querySelectorAll(".merge-item").forEach((el) => {
+    el.addEventListener("click", () => {
+      $("#moveList").querySelectorAll(".merge-item").forEach((x) => x.classList.remove("selected"));
+      el.classList.add("selected");
+      el.querySelector("input").checked = true;
+    });
+  });
+  $("#moveModal").classList.remove("hidden");
+}
+
+function closeMoveModal() {
+  $("#moveModal").classList.add("hidden");
+  movePid = null;
+}
 
 function openMergeModal(srcId) {
   const src = groupById(srcId);
@@ -240,7 +267,8 @@ function renderStats() {
     "<span>📄 <b>" + state.pages.length + "</b> pages</span>" +
     "<span>✅ <b>" + assigned + "</b> assignées</span>" +
     "<span>★ <b>" + stars + "</b> grand intérêt</span>" +
-    "<span>🖨 <b>" + covers + "</b> couverture</span>";
+    "<span>🖨 <b>" + covers + "</b> couverture</span>" +
+    "<span>📘 <b>" + Object.values(state.photos).filter((p) => p.backCover).length + "</b> 4ème couv.</span>";
 }
 
 function renderSidebar() {
@@ -266,18 +294,24 @@ function renderSidebar() {
   }
   html += '<div class="side-actions"><button class="btn btn-small" id="newGroupBtn">+ Nouveau groupe</button></div>';
 
-  const covers = Object.keys(state.photos).filter((p) => state.photos[p].cover);
-  html += '<div class="cover-panel"><h3>🖨 Page de couverture (' + covers.length + ')</h3>';
-  if (!covers.length) {
-    html += '<p class="cover-empty">Aucune photo « couverture ». Cliquez sur 🖼 sur une photo de moindre intérêt.</p>';
-  } else {
-    html += '<div class="cover-thumbs">';
-    for (const pid of sortedByDate(covers)) {
-      html += '<img src="' + imgUrl(pid) + '" title="' + esc(pid) + '" data-pid="' + esc(pid) + '">';
+  const coverPanel = (title, icon, key, imgCls, hint) => {
+    const ids = Object.keys(state.photos).filter((p) => state.photos[p][key]);
+    let h = '<div class="cover-panel"><h3>' + icon + ' ' + title + ' (' + ids.length + ')</h3>';
+    if (!ids.length) {
+      h += '<p class="cover-empty">' + hint + '</p>';
+    } else {
+      h += '<div class="cover-thumbs">';
+      for (const pid of sortedByDate(ids)) {
+        h += '<img class="' + imgCls + '" src="' + imgUrl(pid) + '" title="' + esc(pid) + '" data-pid="' + esc(pid) + '">';
+      }
+      h += '</div>';
     }
-    html += '</div>';
-  }
-  html += '</div>';
+    return h + '</div>';
+  };
+  html += coverPanel("Page de couverture", "🖨", "cover", "",
+    "Aucune photo « couverture ». Cliquez sur 🖼 sur une photo de moindre intérêt.");
+  html += coverPanel("4ème de couverture", "📘", "backCover", "back",
+    "Aucune photo « 4ème de couverture ». Cliquez sur 📘 sur une photo.");
   sb.innerHTML = html;
 
   sb.querySelectorAll(".group-item").forEach((el) => {
@@ -375,17 +409,20 @@ function photoCard(pid, ctx) {
   const cls = ["photo-card"];
   if (rec.interest > 0) cls.push("starred");
   if (rec.cover) cls.push("covered");
+  if (rec.backCover) cls.push("backcovered");
   if (ctx === "page") cls.push("in-page");
   const badges =
     '<div class="badge-row">' +
     (rec.interest > 0 ? '<span class="badge star" title="Grand intérêt">' + stars + '</span>' : "") +
-    (rec.cover ? '<span class="badge cover" title="Couverture">🖼</span>' : "") +
+    (rec.cover ? '<span class="badge cover" title="Couverture (recto)">🖼</span>' : "") +
+    (rec.backCover ? '<span class="badge backcover" title="4ème de couverture (verso)">📘</span>' : "") +
     '</div>';
   const quick =
     '<div class="quick-actions">' +
     '<button class="qa-btn qa-preview" title="Aperçu pleine taille (🔍)">🔍</button>' +
     '<button class="qa-btn qa-star" title="Intérêt 0–5 — clic cyclique ; réécrit la note EXIF/XMP du JPEG">★' + (rec.interest || 0) + '</button>' +
-    '<button class="qa-btn qa-cover" title="Marquer pour la couverture">🖼</button>' +
+    '<button class="qa-btn qa-cover" title="Couverture (recto)">🖼</button>' +
+    '<button class="qa-btn qa-backcover" title="4ème de couverture (verso)">📘</button>' +
     (ctx === "page" ? '<button class="qa-btn qa-out" title="Retirer de la page">↩</button>' : "") +
     '</div>';
   const inner = canRender
@@ -402,6 +439,7 @@ function bindPhotoCard(el) {
   el.addEventListener("click", (e) => {
     if (e.target.closest(".quick-actions")) return;
     if (ctx === "unassigned") {
+      if (ui.selectedGroup === UNASSIGNED_ID) { openMoveModal(pid); return; }
       if (!ui.selectedPage || !pageById(ui.selectedPage) || pageById(ui.selectedPage).groupId !== ui.selectedGroup) {
         toast("Sélectionnez d'abord une page (cliquez sur sa carte).", true);
         return;
@@ -455,7 +493,13 @@ function bindPhotoCard(el) {
     e.stopPropagation();
     const rec = state.photos[pid];
     rec.cover = !rec.cover;
-    pushHistory("couverture", pid + (rec.cover ? " marquée 🖼 couverture" : " retirée de la couverture"));
+    saveSoon(); render();
+  });
+  const backBtn = el.querySelector(".qa-backcover");
+  if (backBtn) backBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const rec = state.photos[pid];
+    rec.backCover = !rec.backCover;
     saveSoon(); render();
   });
   const outBtn = el.querySelector(".qa-out");
@@ -755,11 +799,27 @@ async function init() {
     closeMergeModal();
     mergeGroups(srcId, sel.value, name);
   });
+  $("#moveCancel").addEventListener("click", closeMoveModal);
+  $("#moveModal").addEventListener("click", (e) => { if (e.target.id === "moveModal") closeMoveModal(); });
+  $("#moveOk").addEventListener("click", () => {
+    const sel = document.querySelector('input[name="moveTarget"]:checked');
+    if (!sel || movePid === null) { toast("Sélectionnez un groupe.", true); return; }
+    const pid = movePid;
+    const dstName = (groupById(sel.value) || {}).name;
+    closeMoveModal();
+    movePhotoToGroup(pid, sel.value);
+    render();
+    toast("Photo déplacée vers « " + dstName + " ».");
+  });
   $("#lbClose").addEventListener("click", closeLightbox);
   $("#lbPrev").addEventListener("click", () => lbStep(-1));
   $("#lbNext").addEventListener("click", () => lbStep(1));
   $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
   document.addEventListener("keydown", (e) => {
+    if (!$("#moveModal").classList.contains("hidden")) {
+      if (e.key === "Escape") closeMoveModal();
+      return;
+    }
     if (!$("#mergeModal").classList.contains("hidden")) {
       if (e.key === "Escape") closeMergeModal();
       return;

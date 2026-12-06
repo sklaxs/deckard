@@ -425,8 +425,9 @@ def scan_root(root):
             if rel not in photos:
                 photos[rel] = {"groupId": gid, "date": date_str,
                                "interest": rating if rating is not None else 0,
-                               "cover": False, "note": note or ""}
+                               "cover": False, "backCover": False, "note": note or ""}
             else:
+                photos[rel].setdefault("backCover", False)
                 # la note EXIF/XMP du fichier est prioritaire sur la note interne
                 if rating is not None:
                     photos[rel]["interest"] = rating
@@ -449,13 +450,13 @@ def do_export(export_dir, root):
         state = json.loads(json.dumps(_STATE))  # copie
     os.makedirs(export_dir, exist_ok=True)
     for entry in os.listdir(export_dir):
-        if entry.startswith("page-") or entry == "couverture":
+        if entry.startswith("page-") or entry in ("couverture", "quatrieme-couverture"):
             shutil.rmtree(os.path.join(export_dir, entry), ignore_errors=True)
 
     groups = sorted(state["groups"], key=lambda g: g.get("order", 0))
     counter = 0
     index = {"exported_at": datetime.now().isoformat(timespec="seconds"),
-             "root": root, "pages": [], "couverture": []}
+             "root": root, "pages": [], "couverture": [], "quatrieme_couverture": []}
 
     for g in groups:
         pages = sorted((p for p in state["pages"] if p["groupId"] == g["id"]),
@@ -476,7 +477,8 @@ def do_export(export_dir, root):
                 rec = state["photos"].get(pid, {})
                 manifest["photos"].append({
                     "file": dst_name, "original": pid, "date": rec.get("date"),
-                    "interest": rec.get("interest", 0), "cover": rec.get("cover", False)})
+                    "interest": rec.get("interest", 0), "cover": rec.get("cover", False),
+                    "backCover": rec.get("backCover", False)})
             with open(os.path.join(pdir, "page.json"), "w", encoding="utf-8") as f:
                 json.dump(manifest, f, ensure_ascii=False, indent=2)
             index["pages"].append({"page": counter, "folder": folder, "group": g["name"],
@@ -498,10 +500,27 @@ def do_export(export_dir, root):
         with open(os.path.join(cdir, "couverture.json"), "w", encoding="utf-8") as f:
             json.dump(index["couverture"], f, ensure_ascii=False, indent=2)
 
+    # quatrieme de couverture (dos du livre)
+    back_ids = sorted(pid for pid, rec in state["photos"].items() if rec.get("backCover"))
+    if back_ids:
+        bdir = os.path.join(export_dir, "quatrieme-couverture")
+        os.makedirs(bdir, exist_ok=True)
+        for i, pid in enumerate(back_ids, 1):
+            src = os.path.join(root, pid)
+            if os.path.isfile(src):
+                dst = "%02d_%s" % (i, os.path.basename(pid))
+                shutil.copy2(src, os.path.join(bdir, dst))
+                index["quatrieme_couverture"].append({"file": dst, "original": pid,
+                                                       "date": state["photos"][pid].get("date")})
+        with open(os.path.join(bdir, "quatrieme-couverture.json"), "w", encoding="utf-8") as f:
+            json.dump(index["quatrieme_couverture"], f, ensure_ascii=False, indent=2)
+
     with open(os.path.join(export_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, indent=2)
     return {"pages": counter, "photos_copiees": sum(p["count"] for p in index["pages"]),
-            "couverture": len(index["couverture"]), "dossier": export_dir}
+            "couverture": len(index["couverture"]),
+            "quatrieme_couverture": len(index["quatrieme_couverture"]),
+            "dossier": export_dir}
 
 
 # ---------------------------------------------------------------- HTTP

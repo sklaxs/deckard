@@ -180,6 +180,7 @@ def main():
         st["photos"][mais[0]]["interest"] = 3
         st["photos"][mais[1]]["cover"] = True
         st["photos"]["divers.jpg"]["cover"] = True
+        st["photos"]["divers.jpg"]["backCover"] = True  # recto ET verso
         st["photos"]["divers.jpg"]["groupId"] = gsans["id"]  # revision : deplacement de groupe
         code, r = http("POST", "/api/state", st)
         assert code == 200 and r["ok"], r
@@ -197,6 +198,7 @@ def main():
         code, res = http("POST", "/api/export", {})
         assert code == 200 and res["ok"], res
         assert res["pages"] == 1 and res["photos_copiees"] == 5 and res["couverture"] == 2, res
+        assert res["quatrieme_couverture"] == 1, res
         exp = os.path.join(photos, "export_livre")
         page_dir = [d for d in os.listdir(exp) if d.startswith("page-")]
         assert len(page_dir) == 1, page_dir
@@ -207,9 +209,14 @@ def main():
             man = json.load(f)
         assert man["page"] == 1 and man["double"] is False and len(man["photos"]) == 5
         assert man["photos"][0]["interest"] == 3 and man["photos"][1]["cover"] is True
+        assert "backCover" in man["photos"][0]
         assert os.path.isdir(os.path.join(exp, "couverture"))
+        bdir = os.path.join(exp, "quatrieme-couverture")
+        assert os.path.isdir(bdir) and os.path.isfile(os.path.join(bdir, "quatrieme-couverture.json"))
+        with open(os.path.join(bdir, "quatrieme-couverture.json"), encoding="utf-8") as f:
+            assert json.load(f)[0]["original"] == "divers.jpg"
         assert os.path.isfile(os.path.join(exp, "index.json"))
-        print("OK export : dossier par page + page.json + couverture + index.json ->", res["dossier"])
+        print("OK export : dossiers par page + couverture/ + quatrieme-couverture/ + index.json ->", res["dossier"])
 
         # sauvegarde explicite du projet en JSON a la racine (sans copier d'images)
         code, r = http("POST", "/api/save-project", {})

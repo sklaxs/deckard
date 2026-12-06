@@ -42,15 +42,20 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    **prioritaire** ; à chaque clic sur ★, la note est **réécrite dans le JPEG**
    (paquet XMP, écriture atomique) — le commentaire `dc:description` /
    `UserComment` s'affiche en infobulle. `🖼` = photo de moindre intérêt
-   retenue pour la **page de couverture** (liste dédiée dans la barre latérale).
-   `🔍` = **aperçu pleine taille** (visionneuse : `Échap` ferme, `←`/`→` naviguent).
+   retenue pour la **page de couverture (recto)**, `📘` = **4ème de couverture
+   (verso)** — bouton complémentaire en **vert clair** ; une photo cochée aux deux
+   a une bordure **mixte bleu clair + vert clair**. Deux panneaux dédiés dans la
+   barre latérale. `🔍` = **aperçu pleine taille** (visionneuse : `Échap` ferme,
+   `←`/`→` naviguent).
 4. **Réviser** : glissez une photo d'une page vers une autre, vers les
    « non assignées », ou **vers un autre groupe** dans la barre latérale —
    même après coup. L'état est sauvegardé en continu (`<photos>/.deckard/state.json`).
    La vue **📥 Non assignées** (en haut de la barre latérale) regroupe toutes les
    photos non encore placées dans une page, tous groupes confondus ; on peut les
    filtrer par nom **et par note (étoiles)** grâce au sélecteur ★ de la barre d'outils,
-   et les déplacer vers un groupe par glisser-déposer. **Fusion de groupes** :
+   et les déplacer vers un groupe par glisser-déposer — ou en **cliquant sur la
+   photo**, ce qui ouvre une modale de choix du groupe de destination.
+   **Fusion de groupes** :
    bouton 🔀 sur un groupe → **modale dans le thème de l'app** : liste scrollable des
    autres groupes à cocher, plus un champ « Nom du groupe fusionné » pré-rempli avec le
    nom actuel (renommable) ; photos et pages sont déplacées dans le groupe cible.
@@ -63,8 +68,9 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
 6. **Exporter le livre** : crée `<photos>/export_livre/` avec **un dossier par
    page** (`page-001 - …`, numérotés dans l'ordre des groupes puis des pages),
    contenant les copies des photos (`01_nom.jpg`, …) et un manifeste
-   `page.json` (titre, groupe, double page, intérêt, couverture, date EXIF de
-   chaque photo), plus un dossier `couverture/` et un `index.json` global.
+   `page.json` (titre, groupe, double page, intérêt, couvertures recto/verso,
+   date EXIF de chaque photo), plus les dossiers `couverture/` (recto) et
+   `quatrieme-couverture/` (verso) et un `index.json` global.
    Vous pouvez ensuite éditer chaque dossier page par page, sans rien refaire.
 
 ## Raccourcis et astuces
