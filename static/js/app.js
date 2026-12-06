@@ -246,20 +246,23 @@ function renderStats() {
 function renderSidebar() {
   const sb = $("#sidebar");
   const groups = [...state.groups].sort((a, b) => a.order - b.order);
+  const matchesFilters = (p) => starOk(p) && nameOk(p);
+  const allU = allUnassigned();
   let html = '<div class="side-title">Vue</div>';
   html += '<div class="group-item' + (ui.selectedGroup === UNASSIGNED_ID ? " active" : "") +
     '" data-gid="' + UNASSIGNED_ID + '">' +
     '<span class="grip">📥</span><span class="gname">Non assignées</span>' +
-    '<span class="gcount">' + allUnassigned().length + '</span></div>';
+    '<span class="gcount">' + allU.filter(matchesFilters).length + '/' + allU.length + '</span></div>';
   html += '<div class="side-title">Groupes (chronologie)</div>';
   for (const g of groups) {
-    const n = groupPhotos(g.id).length;
+    const gp = groupPhotos(g.id);
     const active = g.id === ui.selectedGroup ? " active" : "";
     html += '<div class="group-item' + active + '" draggable="true" data-gid="' + esc(g.id) + '">' +
       '<span class="grip">⠿</span>' +
       '<span class="gname" title="double-clic pour renommer">' + esc(g.name) + '</span>' +
       '<button class="gmerge" data-gid="' + esc(g.id) + '" title="Fusionner ce groupe dans un autre">🔀</button>' +
-      '<span class="gcount">' + n + '</span></div>';
+      '<span class="gcount" title="photos répondant au filtre / total">' +
+      gp.filter(matchesFilters).length + '/' + gp.length + '</span></div>';
   }
   html += '<div class="side-actions"><button class="btn btn-small" id="newGroupBtn">+ Nouveau groupe</button></div>';
 
@@ -512,8 +515,8 @@ function renderMain() {
       grid.innerHTML = ids.map((pid) => photoCard(pid, "unassigned")).join("");
       grid.querySelectorAll(".photo-card").forEach(bindPhotoCard);
     };
-    $("#filterInput").addEventListener("input", (e) => { ui.filter = e.target.value; refreshGrid(); });
-    $("#starFilter").addEventListener("change", (e) => { ui.starFilter = parseInt(e.target.value, 10) || 0; refreshGrid(); });
+    $("#filterInput").addEventListener("input", (e) => { ui.filter = e.target.value; refreshGrid(); renderSidebar(); });
+    $("#starFilter").addEventListener("change", (e) => { ui.starFilter = parseInt(e.target.value, 10) || 0; refreshGrid(); renderSidebar(); });
     main.querySelectorAll(".photo-card").forEach(bindPhotoCard);
     const grid = $("#unassignedGrid");
     grid.addEventListener("dragover", (e) => {
@@ -542,13 +545,19 @@ function renderMain() {
     '<button class="btn btn-small" id="autoBtn" title="Répartit les photos non assignées en pages de 5 (3–7 par page)">⚡ Répartir auto</button>' +
     "</div></div>";
 
-  html += '<div class="section-title">Pages du groupe (' + pages.length + ')</div>';
-  html += '<div class="pages-list" id="pagesList">';
-  if (!pages.length) html += '<p class="cover-empty">Aucune page — cliquez sur « + Nouvelle page ».</p>';
+  // grille « non assignées » en HAUT (cohérent avec les filtres de la barre d'outils)
+  let gridHtml = '<div class="section-title">Photos non assignées (' + free.length + ')</div>';
+  gridHtml += '<div class="photo-grid" id="unassignedGrid">';
+  for (const pid of free) gridHtml += photoCard(pid, "unassigned");
+  gridHtml += '</div>';
+
+  let pagesHtml = '<div class="section-title">Pages du groupe (' + pages.length + ')</div>';
+  pagesHtml += '<div class="pages-list" id="pagesList">';
+  if (!pages.length) pagesHtml += '<p class="cover-empty">Aucune page — cliquez sur « + Nouvelle page ».</p>';
   for (const pg of pages) {
     const n = pg.photos.length;
     const sel = pg.id === ui.selectedPage ? " selected" : "";
-    html += '<div class="page-card' + sel + (pg.double ? " double" : "") + '" data-pid="' + esc(pg.id) + '">' +
+    pagesHtml += '<div class="page-card' + sel + (pg.double ? " double" : "") + '" data-pid="' + esc(pg.id) + '">' +
       '<div class="page-head">' +
       '<input class="ptitle" value="' + esc(pg.title) + '" data-page="' + esc(pg.id) + '">' +
       '<span class="page-count ' + countClass(n, pg) + '">' + n + " / " + (pg.double ? MAX_PER_DOUBLE : MAX_PER_PAGE) + " min " + MIN_PER_PAGE + '</span>' +
@@ -558,19 +567,13 @@ function renderMain() {
       '<button class="btn btn-small" data-act="down" data-page="' + esc(pg.id) + '">↓</button>' +
       '<button class="btn btn-small btn-danger" data-act="del" data-page="' + esc(pg.id) + '">🗑</button>' +
       '</div><div class="page-photos" data-page="' + esc(pg.id) + '">';
-    if (!n) html += '<div class="page-empty">Glissez des photos ici, ou cliquez sur des photos non assignées ci-dessous.</div>';
-    for (const pid of pg.photos) html += photoCard(pid, "page");
-    html += '</div></div>';
+    if (!n) pagesHtml += '<div class="page-empty">Glissez des photos ici, ou cliquez sur des photos non assignées ci-dessus.</div>';
+    for (const pid of pg.photos) pagesHtml += photoCard(pid, "page");
+    pagesHtml += '</div></div>';
   }
-  html += '</div>';
+  pagesHtml += '</div>';
 
-  html += '<div class="section-title">Photos non assignées (' + free.length + ')' +
-    (ui.selectedPage && pageById(ui.selectedPage) ? ' — clic = ajouter à « ' + esc(pageById(ui.selectedPage).title) + ' »' : " — sélectionnez une page pour y ajouter") + '</div>';
-  html += '<div class="photo-grid" id="unassignedGrid">';
-  for (const pid of free) html += photoCard(pid, "unassigned");
-  html += '</div>';
-
-  main.innerHTML = html;
+  main.innerHTML = html + gridHtml + pagesHtml;
 
   const refreshGrid = () => {
     const grid = $("#unassignedGrid");
@@ -578,8 +581,8 @@ function renderMain() {
     grid.innerHTML = ids.map((pid) => photoCard(pid, "unassigned")).join("");
     grid.querySelectorAll(".photo-card").forEach(bindPhotoCard);
   };
-  $("#filterInput").addEventListener("input", (e) => { ui.filter = e.target.value; refreshGrid(); });
-  $("#starFilter").addEventListener("change", (e) => { ui.starFilter = parseInt(e.target.value, 10) || 0; refreshGrid(); });
+  $("#filterInput").addEventListener("input", (e) => { ui.filter = e.target.value; refreshGrid(); renderSidebar(); });
+  $("#starFilter").addEventListener("change", (e) => { ui.starFilter = parseInt(e.target.value, 10) || 0; refreshGrid(); renderSidebar(); });
   $("#newPageBtn").addEventListener("click", () => newPage(g.id));
   $("#autoBtn").addEventListener("click", () => autoDistribute(g.id));
 
