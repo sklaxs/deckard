@@ -346,7 +346,7 @@ def load_state(root):
                 except (OSError, ValueError):
                     pass
         _STATE = {"version": 1, "root": root or "", "groups": [], "pages": [],
-                  "photos": {}, "history": []}
+                  "photos": {}, "texts": {}, "history": []}
         return _STATE
 
 
@@ -356,7 +356,7 @@ def save_project_file():
         root = _STATE.get("root")
         if not root:
             return None
-        data = {k: _STATE.get(k) for k in ("version", "root", "groups", "pages", "photos")}
+        data = {k: _STATE.get(k) for k in ("version", "root", "groups", "pages", "photos", "texts")}
         data["app"] = "Deckard"
         data["saved_at"] = datetime.now().isoformat(timespec="seconds")
         data["counts"] = {"photos": len(_STATE.get("photos", {})),
@@ -401,6 +401,7 @@ def scan_root(root):
 
     with _LOCK:
         photos = _STATE.setdefault("photos", {})
+        _STATE.setdefault("texts", {})
         # retire les photos qui n'existent plus
         for pid in [p for p in photos if p not in found]:
             rec = photos.pop(pid)
@@ -455,6 +456,7 @@ def do_export(export_dir, root):
 
     groups = sorted(state["groups"], key=lambda g: g.get("order", 0))
     counter = 0
+    total_copied = 0
     index = {"exported_at": datetime.now().isoformat(timespec="seconds"),
              "root": root, "pages": [], "couverture": [], "quatrieme_couverture": []}
 
@@ -468,12 +470,22 @@ def do_export(export_dir, root):
             os.makedirs(pdir, exist_ok=True)
             manifest = {"page": counter, "group": g["name"], "title": p.get("title", ""),
                         "double": bool(p.get("double")), "photos": []}
-            for i, pid in enumerate(p.get("photos", []), 1):
+            for i, item in enumerate(p.get("photos", []), 1):
+                if isinstance(item, dict) and item.get("textId"):
+                    # tuile de texte : exportee en NN_texte.txt
+                    txt = state.get("texts", {}).get(item["textId"], "")
+                    fname = "%02d_texte.txt" % i
+                    with open(os.path.join(pdir, fname), "w", encoding="utf-8") as f:
+                        f.write(txt)
+                    manifest["photos"].append({"type": "text", "file": fname, "text": txt})
+                    continue
+                pid = item
                 src = os.path.join(root, pid)
                 if not os.path.isfile(src):
                     continue
                 dst_name = "%02d_%s" % (i, os.path.basename(pid))
                 shutil.copy2(src, os.path.join(pdir, dst_name))
+                total_copied += 1
                 rec = state["photos"].get(pid, {})
                 manifest["photos"].append({
                     "file": dst_name, "original": pid, "date": rec.get("date"),
@@ -517,7 +529,7 @@ def do_export(export_dir, root):
 
     with open(os.path.join(export_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, indent=2)
-    return {"pages": counter, "photos_copiees": sum(p["count"] for p in index["pages"]),
+    return {"pages": counter, "photos_copiees": total_copied,
             "couverture": len(index["couverture"]),
             "quatrieme_couverture": len(index["quatrieme_couverture"]),
             "dossier": export_dir}
@@ -623,7 +635,7 @@ class Handler(BaseHTTPRequestHandler):
                                "groups": len(state["groups"]), "state": state})
         if url.path == "/api/state":
             with _LOCK:
-                for key in ("groups", "pages", "photos", "history"):
+                for key in ("groups", "pages", "photos", "texts", "history"):
                     if key in body:
                         _STATE[key] = body[key]
                 if body.get("root"):

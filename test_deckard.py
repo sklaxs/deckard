@@ -177,6 +177,9 @@ def main():
         mais = sorted(p for p, r in st["photos"].items() if r["groupId"] == gmai["id"])
         st["pages"].append({"id": "p1", "groupId": gmai["id"], "title": "Mai 2023", "double": False,
                             "order": 0, "photos": mais[:5]})
+        # une tuile de texte dans la page
+        st["texts"] = {"t1": "Légende de la page 1"}
+        st["pages"][0]["photos"].insert(0, {"textId": "t1"})
         st["photos"][mais[0]]["interest"] = 3
         st["photos"][mais[1]]["cover"] = True
         st["photos"]["divers.jpg"]["cover"] = True
@@ -207,9 +210,12 @@ def main():
         assert len(jpgs) == 5 and "page.json" in files, files
         with open(os.path.join(exp, page_dir[0], "page.json"), encoding="utf-8") as f:
             man = json.load(f)
-        assert man["page"] == 1 and man["double"] is False and len(man["photos"]) == 5
-        assert man["photos"][0]["interest"] == 3 and man["photos"][1]["cover"] is True
-        assert "backCover" in man["photos"][0]
+        assert man["page"] == 1 and man["double"] is False and len(man["photos"]) == 6
+        assert man["photos"][0]["type"] == "text" and man["photos"][0]["text"] == "Légende de la page 1"
+        with open(os.path.join(exp, page_dir[0], "01_texte.txt"), encoding="utf-8") as f:
+            assert f.read() == "Légende de la page 1"
+        assert man["photos"][1]["interest"] == 3 and man["photos"][2]["cover"] is True
+        assert "backCover" in man["photos"][1]
         assert os.path.isdir(os.path.join(exp, "couverture"))
         bdir = os.path.join(exp, "quatrieme-couverture")
         assert os.path.isdir(bdir) and os.path.isfile(os.path.join(bdir, "quatrieme-couverture.json"))

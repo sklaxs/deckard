@@ -33,7 +33,11 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    ajouter, ou glissez-les. **3 à 7 photos par page** conseillées (compteur
    coloré : rouge si hors limites), **double page** possible (14 conseillées).
    La **surcharge est autorisée** : ajouter au-delà de la limite n'est plus
-   bloquant, juste signalé (toast + compteur rouge). Bouton **⚡ Répartir auto** :
+   bloquant, juste signalé (toast + compteur rouge). Bouton **💬** (à gauche des
+   flèches ↑ ↓ d'une page) : ajoute une **tuile de texte** à la page, via une modale
+   de saisie. Sur une tuile de texte : icône **…** pour rééditer le texte, **🗑** pour
+   la supprimer, et clic sur la tuile = la remettre dans « Photos non assignées »
+   (comme une image). Bouton **⚡ Répartir auto** :
    répartit les photos non assignées du groupe en pages de 5, en respectant
    3–7 par page, dans l'ordre chronologique.
 3. **Noter** : `★` = grand intérêt, **note de 0 à 5 étoiles alignée sur la note
@@ -72,7 +76,8 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    page** (`page-001 - …`, numérotés dans l'ordre des groupes puis des pages),
    contenant les copies des photos (`01_nom.jpg`, …) et un manifeste
    `page.json` (titre, groupe, double page, intérêt, couvertures recto/verso,
-   date EXIF de chaque photo), plus les dossiers `couverture/` (recto) et
+   date EXIF de chaque photo ; les tuiles de texte en `NN_texte.txt` + entrée
+   `{"type": "text"}` dans le manifeste), plus les dossiers `couverture/` (recto) et
    `quatrieme-couverture/` (verso) et un `index.json` global.
    Vous pouvez ensuite éditer chaque dossier page par page, sans rien refaire.
 

@@ -166,7 +166,6 @@ html, body {
 }
 .photo-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 .photo-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.photo-card.starred { border-color: var(--accent); }
 .photo-card.covered { border-color: var(--cover); }
 .photo-card.backcovered { border-color: var(--backcover); }
 .photo-card.covered.backcovered { border-color: var(--cover-both); }
@@ -239,6 +238,18 @@ html, body {
 }
 .toast.error { border-color: var(--bad); }
 
+/* ---------- tuiles de texte ---------- */
+.tile-text {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-soft); border: 2px dashed var(--border); cursor: pointer;
+}
+.tile-text:hover { border-color: var(--accent-2); }
+.tile-text-body {
+  padding: 26px 12px 12px; font-size: 13px; line-height: 1.35; color: var(--text);
+  text-align: center; word-break: break-word; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical;
+}
+
 /* ---------- modale (fusion de groupes) ---------- */
 .modal-overlay {
   position: fixed; inset: 0; z-index: 90;
@@ -273,6 +284,12 @@ html, body {
   background: var(--bg-soft); color: var(--text);
 }
 .modal-label input:focus { outline: 2px solid var(--accent-2); }
+.modal textarea {
+  width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg-soft); color: var(--text);
+  font-family: inherit; font-size: 14px; resize: vertical; margin-bottom: 14px;
+}
+.modal textarea:focus { outline: 2px solid var(--accent-2); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* ---------- visionneuse (lightbox) ---------- */

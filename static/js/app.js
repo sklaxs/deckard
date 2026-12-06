@@ -45,7 +45,8 @@ async function saveNow() {
   try {
     // on n'envoie que l'etat utile (l'historique a ete retire)
     await api("/api/state", { method: "POST", body: {
-      root: state.root, groups: state.groups, pages: state.pages, photos: state.photos } });
+      root: state.root, groups: state.groups, pages: state.pages,
+      photos: state.photos, texts: state.texts || {} } });
   } catch (e) {
     toast("Échec de la sauvegarde : " + e.message, true);
   }
@@ -81,32 +82,48 @@ function countClass(n, pg) {
   return "ok";
 }
 
-function removeFromPages(pid) {
+// un item de page est soit un chemin de photo (string), soit {textId} (tuile de texte)
+const isTextItem = (it) => typeof it === "object" && it !== null && !!it.textId;
+const sameItem = (a, b) =>
+  isTextItem(a) && isTextItem(b) ? a.textId === b.textId : a === b;
+const textOf = (it) => (state.texts || {})[it.textId] || "";
+const usedTextIds = () =>
+  new Set(state.pages.flatMap((p) => p.photos.filter(isTextItem).map((i) => i.textId)));
+const unassignedTexts = () =>
+  Object.keys(state.texts || {}).filter((id) => !usedTextIds().has(id));
+
+function removeItemFromPages(item) {
   for (const pg of state.pages) {
-    const i = pg.photos.indexOf(pid);
+    const i = pg.photos.findIndex((x) => sameItem(x, item));
     if (i >= 0) pg.photos.splice(i, 1);
   }
 }
 
+function removeFromPages(pid) { removeItemFromPages(pid); }
+
 function movePhotoToGroup(pid, gid) {
-  const from = groupById(photoRec(pid).groupId);
   removeFromPages(pid);
   state.photos[pid].groupId = gid;
-  pushHistory("deplacer-groupe",
-    pid + " → groupe « " + (groupById(gid) || {}).name + " » (depuis « " + (from || {}).name + " »)");
 }
 
-function addToPage(pid, pageId) {
+function addItemToPage(item, pageId) {
   const pg = pageById(pageId);
   if (!pg) return;
-  if (pg.photos.includes(pid)) return;
+  if (pg.photos.some((x) => sameItem(x, item))) return;
   if (pg.photos.length >= pageMax(pg)) {
     // surcharge autorisee au-dela de la limite (7, ou 14 en double page)
     toast("Surcharge autorisée : « " + pg.title + " » passe à " + (pg.photos.length + 1) +
-      " photos (max conseillé " + pageMax(pg) + (pg.double ? ", double page" : "") + ").");
+      " éléments (max conseillé " + pageMax(pg) + (pg.double ? ", double page" : "") + ").");
   }
-  removeFromPages(pid);
-  pg.photos.push(pid);
+  removeItemFromPages(item);
+  pg.photos.push(item);
+  saveSoon(); render();
+}
+
+function addToPage(pid, pageId) { addItemToPage(pid, pageId); }
+
+function removeFromPage(pid) {
+  removeItemFromPages(pid);
   saveSoon(); render();
 }
 
@@ -265,6 +282,7 @@ function renderStats() {
     "<span>🖼 <b>" + total + "</b> photos</span>" +
     "<span>🗂 <b>" + state.groups.length + "</b> groupes</span>" +
     "<span>📄 <b>" + state.pages.length + "</b> pages</span>" +
+    "<span>💬 <b>" + Object.keys(state.texts || {}).length + "</b> textes</span>" +
     "<span>✅ <b>" + assigned + "</b> assignées</span>" +
     "<span>★ <b>" + stars + "</b> grand intérêt</span>" +
     "<span>📘 <b>" + covers + "</b> couverture</span>" +
@@ -429,9 +447,7 @@ function photoCard(pid, ctx) {
   const rec = photoRec(pid);
   const ext = extOf(pid);
   const canRender = BROWSER_EXT.has(ext);
-  const stars = "★".repeat(rec.interest || 0);
   const cls = ["photo-card"];
-  if (rec.interest > 0) cls.push("starred");
   if (rec.cover) cls.push("covered");
   if (rec.backCover) cls.push("backcovered");
   if (ctx === "page") cls.push("in-page");
@@ -446,7 +462,6 @@ function photoCard(pid, ctx) {
     '<button class="qa-btn qa-preview" title="Aperçu pleine taille (🔍)">🔍</button>' +
     '<button class="qa-btn qa-cover" title="Couverture (recto)">📘</button>' +
     '<button class="qa-btn qa-backcover" title="4ème de couverture (verso)">📗</button>' +
-    (ctx === "page" ? '<button class="qa-btn qa-out" title="Retirer de la page">↩</button>' : "") +
     '</div>';
   const inner = canRender
     ? '<img loading="lazy" src="' + imgUrl(pid) + '" alt="">'
@@ -529,8 +544,77 @@ function bindPhotoCard(el) {
     rec.backCover = !rec.backCover;
     saveSoon(); render();
   });
-  const outBtn = el.querySelector(".qa-out");
-  if (outBtn) outBtn.addEventListener("click", (e) => { e.stopPropagation(); removeFromPage(pid); });
+}
+
+/* ---------------- tuiles de texte (💬) ---------------- */
+
+function textCard(id, ctx) {
+  const txt = (state.texts || {})[id] || "";
+  return '<div class="photo-card tile-text" draggable="true" data-textid="' + esc(id) + '" data-ctx="' + ctx + '" title="' + esc(txt) + '">' +
+    '<div class="tile-text-body">' + esc(txt) + '</div>' +
+    '<div class="quick-actions">' +
+    '<button class="qa-btn qa-edit" title="Éditer le texte">…</button>' +
+    '<button class="qa-btn qa-del" title="Supprimer ce texte">🗑</button>' +
+    '</div></div>';
+}
+
+function bindTextCard(el) {
+  const id = el.dataset.textid;
+  const ctx = el.dataset.ctx;
+  el.addEventListener("click", (e) => {
+    if (e.target.closest(".quick-actions")) return;
+    if (ctx === "page") {
+      // même comportement qu'une image : le texte retourne dans « Photos non assignées »
+      removeItemFromPages({ textId: id });
+      saveSoon(); render();
+      toast("💬 Texte remis dans « Photos non assignées ».");
+    } else {
+      if (ui.selectedGroup === UNASSIGNED_ID) return;
+      if (!ui.selectedPage || !pageById(ui.selectedPage)) { toast("Sélectionnez d'abord une page.", true); return; }
+      addItemToPage({ textId: id }, ui.selectedPage);
+    }
+  });
+  el.addEventListener("dragstart", (e) => {
+    e.dataTransfer.setData("application/x-deckard-text", JSON.stringify({ textId: id }));
+    e.dataTransfer.effectAllowed = "move";
+    el.classList.add("dragging");
+  });
+  el.addEventListener("dragend", () => el.classList.remove("dragging"));
+  const editBtn = el.querySelector(".qa-edit");
+  if (editBtn) editBtn.addEventListener("click", (e) => { e.stopPropagation(); openEditTextModal(id); });
+  const delBtn = el.querySelector(".qa-del");
+  if (delBtn) delBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!confirm("Supprimer définitivement ce texte ?")) return;
+    removeItemFromPages({ textId: id });
+    delete state.texts[id];
+    saveSoon(); render();
+  });
+}
+
+/* ---------------- modale de saisie de texte ---------------- */
+
+let textModalCtx = null;
+
+function openTextModal(pageId) {
+  textModalCtx = { mode: "add", pageId };
+  $("#textSub").textContent = "Nouveau texte pour la page « " + ((pageById(pageId) || {}).title || "") + " » :";
+  $("#textInput").value = "";
+  $("#textModal").classList.remove("hidden");
+  $("#textInput").focus();
+}
+
+function openEditTextModal(textId) {
+  textModalCtx = { mode: "edit", textId };
+  $("#textSub").textContent = "Éditer le texte :";
+  $("#textInput").value = (state.texts || {})[textId] || "";
+  $("#textModal").classList.remove("hidden");
+  $("#textInput").focus();
+}
+
+function closeTextModal() {
+  $("#textModal").classList.add("hidden");
+  textModalCtx = null;
 }
 
 function starFilterHtml() {
@@ -573,28 +657,43 @@ function renderMain() {
       starFilterHtml() +
       '<span class="hint-dim">glissez une photo vers un groupe pour la déplacer</span>' +
       "</div></div>";
-    html += '<div class="section-title">Photos non assignées à une page (' + free.length + ')</div>';
+    const freeTexts = () => unassignedTexts().filter((id) =>
+      !ui.filter || ((state.texts || {})[id] || "").toLowerCase().includes(ui.filter.toLowerCase()));
+    html += '<div class="section-title">Photos non assignées à une page (' + free.length +
+      (freeTexts().length ? " + " + freeTexts().length + " 💬" : "") + ')</div>';
     html += '<div class="photo-grid" id="unassignedGrid">';
     for (const pid of free) {
       html += photoCard(pid, "unassigned");
     }
+    for (const id of freeTexts()) html += textCard(id, "unassigned");
     html += '</div>';
     main.innerHTML = html;
     const refreshGrid = () => {
       const grid = $("#unassignedGrid");
       const ids = unassignedFiltered(null);
-      grid.innerHTML = ids.map((pid) => photoCard(pid, "unassigned")).join("");
-      grid.querySelectorAll(".photo-card").forEach(bindPhotoCard);
+      grid.innerHTML =
+        ids.map((pid) => photoCard(pid, "unassigned")).join("") +
+        freeTexts().map((id) => textCard(id, "unassigned")).join("");
+      grid.querySelectorAll(".photo-card:not(.tile-text)").forEach(bindPhotoCard);
+      grid.querySelectorAll(".tile-text").forEach(bindTextCard);
     };
     $("#filterInput").addEventListener("input", (e) => { ui.filter = e.target.value; refreshGrid(); renderSidebar(); });
     $("#starFilter").addEventListener("change", (e) => { ui.starFilter = parseInt(e.target.value, 10) || 0; refreshGrid(); renderSidebar(); });
-    main.querySelectorAll(".photo-card").forEach(bindPhotoCard);
+    main.querySelectorAll(".photo-card:not(.tile-text)").forEach(bindPhotoCard);
+    main.querySelectorAll(".tile-text").forEach(bindTextCard);
     const grid = $("#unassignedGrid");
     grid.addEventListener("dragover", (e) => {
-      if (e.dataTransfer.types.includes("application/x-deckard-photo")) e.preventDefault();
+      if (e.dataTransfer.types.includes("application/x-deckard-photo") ||
+          e.dataTransfer.types.includes("application/x-deckard-text")) e.preventDefault();
     });
     grid.addEventListener("drop", (e) => {
       e.preventDefault();
+      const rawT = e.dataTransfer.getData("application/x-deckard-text");
+      if (rawT) {
+        removeItemFromPages({ textId: JSON.parse(rawT).textId });
+        saveSoon(); render();
+        return;
+      }
       const raw = e.dataTransfer.getData("application/x-deckard-photo");
       if (raw && state.pages.some((pg) => pg.photos.includes(JSON.parse(raw).photo))) {
         removeFromPage(JSON.parse(raw).photo);
@@ -617,9 +716,13 @@ function renderMain() {
     "</div></div>";
 
   // grille « non assignées » en HAUT (cohérent avec les filtres de la barre d'outils)
-  let gridHtml = '<div class="section-title">Photos non assignées (' + free.length + ')</div>';
+  const freeTexts = unassignedTexts().filter((id) =>
+    !ui.filter || ((state.texts || {})[id] || "").toLowerCase().includes(ui.filter.toLowerCase()));
+  let gridHtml = '<div class="section-title">Photos non assignées (' + free.length +
+    (freeTexts.length ? " + " + freeTexts.length + " 💬" : "") + ')</div>';
   gridHtml += '<div class="photo-grid" id="unassignedGrid">';
   for (const pid of free) gridHtml += photoCard(pid, "unassigned");
+  for (const id of freeTexts) gridHtml += textCard(id, "unassigned");
   gridHtml += '</div>';
 
   let pagesHtml = '<div class="section-title">Pages du groupe (' + pages.length + ')</div>';
@@ -634,12 +737,15 @@ function renderMain() {
       '<span class="page-count ' + countClass(n, pg) + '">' + n + " / " + (pg.double ? MAX_PER_DOUBLE : MAX_PER_PAGE) + " min " + MIN_PER_PAGE + '</span>' +
       '<label class="page-type"><input type="checkbox" class="ptype" data-page="' + esc(pg.id) + '"' + (pg.double ? " checked" : "") + '> double page</label>' +
       '<span class="spacer"></span>' +
+      '<button class="btn btn-small" data-act="addtext" data-page="' + esc(pg.id) + '" title="Ajouter une tuile de texte 💬">💬</button>' +
       '<button class="btn btn-small" data-act="up" data-page="' + esc(pg.id) + '">↑</button>' +
       '<button class="btn btn-small" data-act="down" data-page="' + esc(pg.id) + '">↓</button>' +
       '<button class="btn btn-small btn-danger" data-act="del" data-page="' + esc(pg.id) + '">🗑</button>' +
       '</div><div class="page-photos" data-page="' + esc(pg.id) + '">';
     if (!n) pagesHtml += '<div class="page-empty">Glissez des photos ici, ou cliquez sur des photos non assignées ci-dessus.</div>';
-    for (const pid of pg.photos) pagesHtml += photoCard(pid, "page");
+    for (const item of pg.photos) {
+      pagesHtml += isTextItem(item) ? textCard(item.textId, "page") : photoCard(item, "page");
+    }
     pagesHtml += '</div></div>';
   }
   pagesHtml += '</div>';
@@ -649,15 +755,21 @@ function renderMain() {
   const refreshGrid = () => {
     const grid = $("#unassignedGrid");
     const ids = unassignedFiltered(g.id);
-    grid.innerHTML = ids.map((pid) => photoCard(pid, "unassigned")).join("");
-    grid.querySelectorAll(".photo-card").forEach(bindPhotoCard);
+    const tids = unassignedTexts().filter((id) =>
+      !ui.filter || ((state.texts || {})[id] || "").toLowerCase().includes(ui.filter.toLowerCase()));
+    grid.innerHTML =
+      ids.map((pid) => photoCard(pid, "unassigned")).join("") +
+      tids.map((id) => textCard(id, "unassigned")).join("");
+    grid.querySelectorAll(".photo-card:not(.tile-text)").forEach(bindPhotoCard);
+    grid.querySelectorAll(".tile-text").forEach(bindTextCard);
   };
   $("#filterInput").addEventListener("input", (e) => { ui.filter = e.target.value; refreshGrid(); renderSidebar(); });
   $("#starFilter").addEventListener("change", (e) => { ui.starFilter = parseInt(e.target.value, 10) || 0; refreshGrid(); renderSidebar(); });
   $("#newPageBtn").addEventListener("click", () => newPage(g.id));
   $("#autoBtn").addEventListener("click", () => autoDistribute(g.id));
 
-  main.querySelectorAll(".photo-card").forEach(bindPhotoCard);
+  main.querySelectorAll(".photo-card:not(.tile-text)").forEach(bindPhotoCard);
+  main.querySelectorAll(".tile-text").forEach(bindTextCard);
 
   main.querySelectorAll(".page-card").forEach((card) => {
     const pageId = card.dataset.pid;
@@ -667,7 +779,8 @@ function renderMain() {
       render();
     });
     card.addEventListener("dragover", (e) => {
-      if (e.dataTransfer.types.includes("application/x-deckard-photo")) {
+      if (e.dataTransfer.types.includes("application/x-deckard-photo") ||
+          e.dataTransfer.types.includes("application/x-deckard-text")) {
         e.preventDefault();
         card.classList.add("drag-over");
       }
@@ -676,6 +789,8 @@ function renderMain() {
     card.addEventListener("drop", (e) => {
       e.preventDefault();
       card.classList.remove("drag-over");
+      const rawText = e.dataTransfer.getData("application/x-deckard-text");
+      if (rawText) { addItemToPage({ textId: JSON.parse(rawText).textId }, pageId); return; }
       const raw = e.dataTransfer.getData("application/x-deckard-photo");
       if (!raw) return;
       const { photo, ctx } = JSON.parse(raw);
@@ -704,6 +819,7 @@ function renderMain() {
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         const act = b.dataset.act;
+        if (act === "addtext") { openTextModal(pageId); return; }
         if (act === "up") movePage(pageId, -1);
         else if (act === "down") movePage(pageId, 1);
         else if (act === "del") {
@@ -718,13 +834,20 @@ function renderMain() {
     });
   });
 
-  // zone "non assignées" : cible de depot pour retirer une photo d'une page
+  // zone "non assignées" : cible de depot pour retirer une photo/texte d'une page
   const grid = $("#unassignedGrid");
   grid.addEventListener("dragover", (e) => {
-    if (e.dataTransfer.types.includes("application/x-deckard-photo")) e.preventDefault();
+    if (e.dataTransfer.types.includes("application/x-deckard-photo") ||
+        e.dataTransfer.types.includes("application/x-deckard-text")) e.preventDefault();
   });
   grid.addEventListener("drop", (e) => {
     e.preventDefault();
+    const rawT = e.dataTransfer.getData("application/x-deckard-text");
+    if (rawT) {
+      removeItemFromPages({ textId: JSON.parse(rawT).textId });
+      saveSoon(); render();
+      return;
+    }
     const raw = e.dataTransfer.getData("application/x-deckard-photo");
     if (!raw) return;
     const { photo } = JSON.parse(raw);
@@ -741,6 +864,7 @@ async function scan() {
     const res = await api("/api/scan", { method: "POST", body: { root } });
     state = res.state;
     delete state.history;
+    state.texts = state.texts || {};
     if (state.groups.length) {
       ui.selectedGroup = [...state.groups].sort((a, b) => a.order - b.order)[0].id;
       const pages = groupPages(ui.selectedGroup);
@@ -839,11 +963,33 @@ async function init() {
     render();
     toast("Photo déplacée vers « " + dstName + " ».");
   });
+  $("#textCancel").addEventListener("click", closeTextModal);
+  $("#textModal").addEventListener("click", (e) => { if (e.target.id === "textModal") closeTextModal(); });
+  $("#textOk").addEventListener("click", () => {
+    const val = $("#textInput").value;
+    if (!textModalCtx) return;
+    if (textModalCtx.mode === "add") {
+      if (!val.trim()) { toast("Texte vide.", true); return; }
+      const id = "t_" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+      state.texts[id] = val;
+      addItemToPage({ textId: id }, textModalCtx.pageId);
+      toast("💬 Tuile de texte ajoutée à la page.");
+    } else {
+      state.texts[textModalCtx.textId] = val;
+      saveSoon(); render();
+      toast("Texte mis à jour.");
+    }
+    closeTextModal();
+  });
   $("#lbClose").addEventListener("click", closeLightbox);
   $("#lbPrev").addEventListener("click", () => lbStep(-1));
   $("#lbNext").addEventListener("click", () => lbStep(1));
   $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
   document.addEventListener("keydown", (e) => {
+    if (!$("#textModal").classList.contains("hidden")) {
+      if (e.key === "Escape") closeTextModal();
+      return;
+    }
     if (!$("#moveModal").classList.contains("hidden")) {
       if (e.key === "Escape") closeMoveModal();
       return;
@@ -861,6 +1007,7 @@ async function init() {
     const st = await api("/api/state");
     state = st;
     delete state.history;  // l'historique n'est plus utilise
+    state.texts = state.texts || {};
     if (state.root) $("#rootInput").value = state.root;
   } catch (e) { /* serveur frais */ }
   render();
