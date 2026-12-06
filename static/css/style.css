@@ -175,7 +175,8 @@ html, body {
   font-size: 11px; line-height: 1; padding: 4px 5px; border-radius: 6px;
   background: rgba(10, 12, 18, .78); backdrop-filter: blur(3px);
 }
-.badge.star { color: var(--accent); }
+.badge.star { color: var(--accent); cursor: pointer; }
+.badge.star.empty { color: #ffffff; }  /* 0 étoile = étoile blanche cliquable */
 .badge.cover { color: var(--accent-2); }
 .badge.backcover { color: var(--backcover); }
 .photo-card .quick-actions {

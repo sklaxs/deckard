@@ -267,8 +267,8 @@ function renderStats() {
     "<span>📄 <b>" + state.pages.length + "</b> pages</span>" +
     "<span>✅ <b>" + assigned + "</b> assignées</span>" +
     "<span>★ <b>" + stars + "</b> grand intérêt</span>" +
-    "<span>🖨 <b>" + covers + "</b> couverture</span>" +
-    "<span>📘 <b>" + Object.values(state.photos).filter((p) => p.backCover).length + "</b> 4ème couv.</span>";
+    "<span>📕 <b>" + covers + "</b> couverture</span>" +
+    "<span>📗 <b>" + Object.values(state.photos).filter((p) => p.backCover).length + "</b> 4ème couv.</span>";
 }
 
 function renderSidebar() {
@@ -308,10 +308,10 @@ function renderSidebar() {
     }
     return h + '</div>';
   };
-  html += coverPanel("Page de couverture", "🖨", "cover", "",
-    "Aucune photo « couverture ». Cliquez sur 🖼 sur une photo de moindre intérêt.");
-  html += coverPanel("4ème de couverture", "📘", "backCover", "back",
-    "Aucune photo « 4ème de couverture ». Cliquez sur 📘 sur une photo.");
+  html += coverPanel("Page de couverture", "📕", "cover", "",
+    "Aucune photo « couverture ». Cliquez sur 📕 sur une photo de moindre intérêt.");
+  html += coverPanel("4ème de couverture", "📗", "backCover", "back",
+    "Aucune photo « 4ème de couverture ». Cliquez sur 📗 sur une photo.");
   sb.innerHTML = html;
 
   sb.querySelectorAll(".group-item").forEach((el) => {
@@ -413,16 +413,17 @@ function photoCard(pid, ctx) {
   if (ctx === "page") cls.push("in-page");
   const badges =
     '<div class="badge-row">' +
-    (rec.interest > 0 ? '<span class="badge star" title="Grand intérêt">' + stars + '</span>' : "") +
-    (rec.cover ? '<span class="badge cover" title="Couverture (recto)">🖼</span>' : "") +
-    (rec.backCover ? '<span class="badge backcover" title="4ème de couverture (verso)">📘</span>' : "") +
+    // badge étoiles toujours présent et cliquable : 0 = étoile blanche, sinon ★ dorées
+    '<span class="badge star badge-stars' + (rec.interest ? "" : " empty") + '" title="Note 0–5 — cliquez pour la faire évoluer (écrit la note EXIF/XMP du JPEG)">' +
+    "★".repeat(Math.max(1, rec.interest || 0)) + '</span>' +
+    (rec.cover ? '<span class="badge cover" title="Couverture (recto)">📕</span>' : "") +
+    (rec.backCover ? '<span class="badge backcover" title="4ème de couverture (verso)">📗</span>' : "") +
     '</div>';
   const quick =
     '<div class="quick-actions">' +
     '<button class="qa-btn qa-preview" title="Aperçu pleine taille (🔍)">🔍</button>' +
-    '<button class="qa-btn qa-star" title="Intérêt 0–5 — clic cyclique ; réécrit la note EXIF/XMP du JPEG">★' + (rec.interest || 0) + '</button>' +
-    '<button class="qa-btn qa-cover" title="Couverture (recto)">🖼</button>' +
-    '<button class="qa-btn qa-backcover" title="4ème de couverture (verso)">📘</button>' +
+    '<button class="qa-btn qa-cover" title="Couverture (recto)">📕</button>' +
+    '<button class="qa-btn qa-backcover" title="4ème de couverture (verso)">📗</button>' +
     (ctx === "page" ? '<button class="qa-btn qa-out" title="Retirer de la page">↩</button>' : "") +
     '</div>';
   const inner = canRender
@@ -433,11 +434,28 @@ function photoCard(pid, ctx) {
     '<div class="pname">' + esc(pid.split("/").pop()) + (rec.date ? " · " + esc(rec.date.slice(0, 10)) : "") + '</div></div>';
 }
 
+async function cycleInterest(pid) {
+  const rec = state.photos[pid];
+  if (!rec) return;
+  const newVal = ((rec.interest || 0) + 1) % (MAX_STARS + 1);
+  let fileWritten = false;
+  try {
+    const r = await api("/api/rate", { method: "POST", body: { path: pid, interest: newVal } });
+    rec.interest = r.interest;
+    fileWritten = r.fileWritten;
+  } catch (err) {
+    rec.interest = newVal;  // repli : note interne seulement
+    toast("Note non écrivable dans le fichier (" + err.message + ") — enregistrée dans le projet.", true);
+  }
+  if (fileWritten && newVal > 0) toast("★".repeat(newVal) + " écrit dans la note EXIF/XMP du fichier.");
+  saveSoon(); render();
+}
+
 function bindPhotoCard(el) {
   const pid = el.dataset.pid;
   const ctx = el.dataset.ctx;
   el.addEventListener("click", (e) => {
-    if (e.target.closest(".quick-actions")) return;
+    if (e.target.closest(".quick-actions") || e.target.closest(".badge-stars")) return;
     if (ctx === "unassigned") {
       if (ui.selectedGroup === UNASSIGNED_ID) { openMoveModal(pid); return; }
       if (!ui.selectedPage || !pageById(ui.selectedPage) || pageById(ui.selectedPage).groupId !== ui.selectedGroup) {
@@ -455,24 +473,11 @@ function bindPhotoCard(el) {
     el.classList.add("dragging");
   });
   el.addEventListener("dragend", () => el.classList.remove("dragging"));
-  const starBtn = el.querySelector(".qa-star");
-  if (starBtn) starBtn.addEventListener("click", async (e) => {
+  // le badge d'étoiles (haut à gauche) fait évoluer la note au clic
+  const starBadge = el.querySelector(".badge-stars");
+  if (starBadge) starBadge.addEventListener("click", (e) => {
     e.stopPropagation();
-    const rec = state.photos[pid];
-    const newVal = ((rec.interest || 0) + 1) % (MAX_STARS + 1);
-    let fileWritten = false;
-    try {
-      const r = await api("/api/rate", { method: "POST", body: { path: pid, interest: newVal } });
-      rec.interest = r.interest;
-      fileWritten = r.fileWritten;
-    } catch (err) {
-      rec.interest = newVal;  // repli : note interne seulement
-      toast("Note non écrivable dans le fichier (" + err.message + ") — enregistrée dans le projet.", true);
-    }
-    if (fileWritten && newVal > 0) toast("★" + newVal + " écrit dans la note EXIF/XMP du fichier.");
-    pushHistory("interet", pid + " → " + (rec.interest ? "★".repeat(rec.interest) : "sans étoile") +
-      (fileWritten ? " (fichier mis à jour)" : ""));
-    saveSoon(); render();
+    cycleInterest(pid);
   });
   const prevBtn = el.querySelector(".qa-preview");
   if (prevBtn) prevBtn.addEventListener("click", (e) => {
