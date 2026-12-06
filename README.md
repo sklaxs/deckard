@@ -34,9 +34,14 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    rouge si hors limites), **double page** possible (jusqu'à 14, case à cocher).
    Bouton **⚡ Répartir auto** : répartit les photos non assignées du groupe en
    pages de 5, en respectant 3–7 par page, dans l'ordre chronologique.
-3. **Noter** : `★` = grand intérêt (0 à 3 étoiles, clic cyclique) ;
-   `🖼` = photo de moindre intérêt retenue pour la **page de couverture**
-   (liste dédiée dans la barre latérale).
+3. **Noter** : `★` = grand intérêt, **note de 0 à 5 étoiles alignée sur la note
+   EXIF/XMP du fichier** (`xmp:Rating` / `MicrosoftPhoto:Rating`, celle de
+   Lightroom/Explorateur) : à l'import, la note présente dans le fichier est
+   **prioritaire** ; à chaque clic sur ★, la note est **réécrite dans le JPEG**
+   (paquet XMP, écriture atomique) — le commentaire `dc:description` /
+   `UserComment` s'affiche en infobulle. `🖼` = photo de moindre intérêt
+   retenue pour la **page de couverture** (liste dédiée dans la barre latérale).
+   `🔍` = **aperçu pleine taille** (visionneuse : `Échap` ferme, `←`/`→` naviguent).
 4. **Réviser** : glissez une photo d'une page vers une autre, vers les
    « non assignées », ou **vers un autre groupe** dans la barre latérale —
    même après coup. L'état est sauvegardé en continu (`<photos>/.deckard/state.json`)
@@ -71,7 +76,8 @@ test_deckard.py      test de fumée (génère de fausses photos EXIF, teste l'AP
 |---|---|
 | `GET /api/state` | état complet du projet |
 | `POST /api/state` | enregistre l'état (corps = état complet) |
-| `POST /api/scan` | `{root}` : scanne le dossier, crée les groupes chrono, renvoie l'état |
+| `POST /api/scan` | `{root}` : scanne le dossier, crée les groupes chrono, importe les notes EXIF/XMP, renvoie l'état |
+| `POST /api/rate` | `{path, interest}` : note 0–5 dans l'état + réécrit `xmp:Rating` dans le JPEG (`fileWritten`) |
 | `GET /api/image?path=<rel>` | sert une photo (chemin restreint au dossier racine) |
 | `POST /api/export` | crée les dossiers par page + couverture + index.json |
 

@@ -42,10 +42,15 @@ CONTENT_TYPES = {
 }
 
 
-# ---------------------------------------------------------------- EXIF date
+# ------------------------------------------------------- metadonnees image
 
-def parse_exif_datetime(data):
-    """Extrait DateTimeOriginal (0x9003) d'un JPEG, renvoie 'YYYY:MM:DD HH:MM:SS'."""
+XMP_HEADER = b"http://ns.adobe.com/xap/1.0/\x00"
+MS_TO_5 = {0: 0, 1: 1, 25: 2, 50: 3, 75: 4, 99: 5}   # MicrosoftPhoto:Rating -> 0..5
+FIVE_TO_MS = {v: k for k, v in MS_TO_5.items()}
+
+
+def _jpeg_exif_tiff(data):
+    """Renvoie les octets TIFF du segment APP1 'Exif' d'un JPEG, ou None."""
     if len(data) < 4 or data[0:2] != b"\xff\xd8":
         return None
     i = 2
@@ -63,22 +68,24 @@ def parse_exif_datetime(data):
             return None
         seg = data[i + 4:i + 2 + seglen]
         if marker == 0xE1 and seg[:6] == b"Exif\x00\x00":
-            return _tiff_datetime(seg[6:])
+            return seg[6:]
         i += 2 + seglen
     return None
 
 
-def _tiff_datetime(tiff):
-    if len(tiff) < 8:
-        return None
+def _tiff_fields(tiff):
+    """Extrait {datetime, usercomment} d'un bloc TIFF (EXIF)."""
+    fields = {"datetime": None, "usercomment": None}
+    if not tiff or len(tiff) < 8:
+        return fields
     if tiff[0:2] == b"II":
         endian = "little"
     elif tiff[0:2] == b"MM":
         endian = "big"
     else:
-        return None
+        return fields
     if int.from_bytes(tiff[2:4], endian) != 42:
-        return None
+        return fields
 
     def read_ifd(off):
         if off + 2 > len(tiff):
@@ -89,29 +96,163 @@ def _tiff_datetime(tiff):
             e = off + 2 + k * 12
             if e + 12 > len(tiff):
                 break
-            tag = int.from_bytes(tiff[e:e + 2], endian)
-            typ = int.from_bytes(tiff[e + 2:e + 4], endian)
-            cnt = int.from_bytes(tiff[e + 4:e + 8], endian)
-            val = tiff[e + 8:e + 12]
-            entries.append((tag, typ, cnt, val))
+            entries.append((int.from_bytes(tiff[e:e + 2], endian),
+                            int.from_bytes(tiff[e + 2:e + 4], endian),
+                            int.from_bytes(tiff[e + 4:e + 8], endian),
+                            tiff[e + 8:e + 12]))
         return entries
 
-    def ascii_of(typ, cnt, val):
-        raw = val[:cnt] if cnt <= 4 else tiff[int.from_bytes(val, endian):][:cnt]
-        return raw.split(b"\x00")[0].decode("ascii", "replace")
+    def raw_of(cnt, val):
+        return val[:cnt] if cnt <= 4 else tiff[int.from_bytes(val, endian):][:cnt]
 
-    dt = None
+    def ascii_of(cnt, val):
+        return raw_of(cnt, val).split(b"\x00")[0].decode("ascii", "replace")
+
+    def usercomment_of(cnt, val):
+        raw = raw_of(cnt, val)
+        if raw[:8] == b"ASCII\x00\x00\x00":
+            return raw[8:].split(b"\x00")[0].decode("ascii", "replace")
+        if raw[:8] == b"UNICODE\x00":
+            body = raw[8:].split(b"\x00\x00")[0]
+            for enc in ("utf-16-le", "utf-16-be", "utf-16"):
+                try:
+                    return body.decode(enc, "replace")
+                except (UnicodeDecodeError, LookupError):
+                    continue
+            return body.decode("utf-8", "replace")
+        return raw.split(b"\x00")[0].decode("utf-8", "replace")
+
     exif_off = 0
     for tag, typ, cnt, val in read_ifd(int.from_bytes(tiff[4:8], endian)):
         if tag == 0x0132 and typ == 2:
-            dt = ascii_of(typ, cnt, val)
+            fields["datetime"] = ascii_of(cnt, val)
         elif tag == 0x8769:
             exif_off = int.from_bytes(val, endian)
     if exif_off:
         for tag, typ, cnt, val in read_ifd(exif_off):
             if tag == 0x9003 and typ == 2:
-                dt = ascii_of(typ, cnt, val) or dt
-    return dt
+                fields["datetime"] = ascii_of(cnt, val) or fields["datetime"]
+            elif tag == 0x9286:
+                fields["usercomment"] = usercomment_of(cnt, val)
+    return fields
+
+
+def parse_exif_datetime(data):
+    """DateTimeOriginal (0x9003) -> 'YYYY:MM:DD HH:MM:SS' (JPEG ou TIFF brut)."""
+    if len(data) >= 8 and data[:2] in (b"II", b"MM"):
+        return _tiff_fields(data)["datetime"]
+    tiff = _jpeg_exif_tiff(data)
+    return _tiff_fields(tiff)["datetime"] if tiff else None
+
+
+def parse_exif_usercomment(data):
+    """UserComment (0x9286) -> texte libre, ou None."""
+    if len(data) >= 8 and data[:2] in (b"II", b"MM"):
+        return _tiff_fields(data)["usercomment"]
+    tiff = _jpeg_exif_tiff(data)
+    return _tiff_fields(tiff)["usercomment"] if tiff else None
+
+
+def parse_rating_and_note(head):
+    """Note 0..5 et description texte depuis les metadonnees XMP (lu en brut :
+    fonctionne pour JPEG, PNG, TIFF... tant que le paquet XMP est en clair)."""
+    rating = None
+    note = None
+    m = re.search(rb'xmp:Rating\s*=\s*"(\d+)"', head) or \
+        re.search(rb"<xmp:Rating>\s*(\d+)\s*</xmp:Rating>", head)
+    if m:
+        rating = max(0, min(5, int(m.group(1))))
+    if rating is None:
+        m = re.search(rb'MicrosoftPhoto:Rating\s*=\s*"(\d+)"', head)
+        if m:
+            v = int(m.group(1))
+            rating = MS_TO_5.get(v, min(5, v // 20))
+    m = re.search(rb"<dc:description[^>]*>.*?<rdf:li[^>]*>(.*?)</rdf:li>", head, re.S)
+    if m:
+        note = m.group(1).decode("utf-8", "replace").strip()
+    return rating, note
+
+
+def _set_xmp_rating_in_packet(packet, rating):
+    if re.search(r'xmp:Rating\s*=\s*"\d+"', packet):
+        packet = re.sub(r'xmp:Rating\s*=\s*"\d+"', 'xmp:Rating="%d"' % rating, packet, count=1)
+    elif re.search(r"<xmp:Rating>\s*\d+\s*</xmp:Rating>", packet):
+        packet = re.sub(r"<xmp:Rating>\s*\d+\s*</xmp:Rating>",
+                        "<xmp:Rating>%d</xmp:Rating>" % rating, packet, count=1)
+    elif "<rdf:Description" in packet:
+        packet = packet.replace("<rdf:Description",
+                                '<rdf:Description xmp:Rating="%d"' % rating, 1)
+    else:
+        packet = packet.replace(
+            "</rdf:RDF>",
+            '<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" '
+            'xmp:Rating="%d"/></rdf:RDF>' % rating, 1)
+    if re.search(r'MicrosoftPhoto:Rating\s*=\s*"\d+"', packet):
+        packet = re.sub(r'MicrosoftPhoto:Rating\s*=\s*"\d+"',
+                        'MicrosoftPhoto:Rating="%d"' % FIVE_TO_MS.get(rating, 0),
+                        packet, count=1)
+    return packet
+
+
+def _new_xmp_packet(rating):
+    return (
+        '<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Deckard">\n'
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n'
+        '<rdf:Description rdf:about="" '
+        'xmlns:xmp="http://ns.adobe.com/xap/1.0/" '
+        'xmlns:MicrosoftPhoto="http://ns.microsoft.com/photo/1.0" '
+        'xmp:Rating="%d" MicrosoftPhoto:Rating="%d"/>\n'
+        '</rdf:RDF>\n</x:xmpmeta>\n<?xpacket end="w"?>'
+        % (rating, FIVE_TO_MS.get(rating, 0)))
+
+
+def write_xmp_rating_jpeg(path, rating):
+    """Reecrit la note 0..5 dans le paquet XMP (APP1) du JPEG, sur place.
+    Renvoie True si le fichier a ete modifie."""
+    rating = max(0, min(5, int(rating)))
+    with open(path, "rb") as f:
+        data = f.read()
+    if len(data) < 4 or data[:2] != b"\xff\xd8":
+        return False
+    i = 2
+    head_segments = []  # segments bruts (marqueur + longueur + payload) avant SOS
+    while i + 4 <= len(data) and data[i] == 0xFF:
+        marker = data[i + 1]
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            i += 2
+            continue
+        if marker in (0xDA, 0xD9):
+            break
+        seglen = int.from_bytes(data[i + 2:i + 4], "big")
+        if seglen < 2 or i + 2 + seglen > len(data):
+            break
+        head_segments.append(data[i:i + 2 + seglen])
+        i += 2 + seglen
+    rest = data[i:]
+    new_segs = []
+    xmp_done = False
+    for seg in head_segments:
+        payload = seg[4:]
+        if seg[1] == 0xE1 and payload[:len(XMP_HEADER)] == XMP_HEADER:
+            packet = _set_xmp_rating_in_packet(
+                payload[len(XMP_HEADER):].decode("utf-8", "replace"), rating)
+            payload = XMP_HEADER + packet.encode("utf-8")
+            new_segs.append(b"\xff\xe1" + (len(payload) + 2).to_bytes(2, "big") + payload)
+            xmp_done = True
+        else:
+            new_segs.append(seg)
+    if not xmp_done:
+        payload = XMP_HEADER + _new_xmp_packet(rating).encode("utf-8")
+        xmp_seg = b"\xff\xe1" + (len(payload) + 2).to_bytes(2, "big") + payload
+        # on insere apres un eventuel APP1 Exif (qui doit rester premier)
+        pos = 1 if head_segments and head_segments[0][1] == 0xE1 else 0
+        new_segs.insert(pos, xmp_seg)
+    tmp = path + ".deckard-tmp"
+    with open(tmp, "wb") as f:
+        f.write(b"\xff\xd8" + b"".join(new_segs) + rest)
+    os.replace(tmp, path)
+    return True
 
 
 def date_from_filename(name):
@@ -126,24 +267,35 @@ def date_from_filename(name):
         return None
 
 
-def photo_date(root, rel, ext):
+def photo_meta(root, rel, ext):
+    """Renvoie (date, rating_exif 0..5 ou None, note texte ou None)."""
     full = os.path.join(root, rel)
-    if ext in (".jpg", ".jpeg", ".tif", ".tiff"):
-        try:
-            with open(full, "rb") as f:
-                head = f.read(512 * 1024)
+    date_str = None
+    rating = None
+    note = None
+    try:
+        with open(full, "rb") as f:
+            head = f.read(4 * 1024 * 1024)
+        if ext in (".jpg", ".jpeg", ".tif", ".tiff"):
             raw = parse_exif_datetime(head)
             if raw:
-                return raw.replace(":", "-", 2)  # YYYY-MM-DD HH:MM:SS
-        except OSError:
-            pass
-    d = date_from_filename(rel)
-    if d:
-        return d
-    try:
-        return datetime.fromtimestamp(os.path.getmtime(full)).strftime("%Y-%m-%d %H:%M:%S")
+                date_str = raw.replace(":", "-", 2)  # YYYY-MM-DD HH:MM:SS
+            uc = parse_exif_usercomment(head)
+            if uc:
+                note = uc
+        rating, xmp_note = parse_rating_and_note(head)
+        if xmp_note:
+            note = xmp_note
     except OSError:
-        return None
+        pass
+    if not date_str:
+        date_str = date_from_filename(rel)
+    if not date_str:
+        try:
+            date_str = datetime.fromtimestamp(os.path.getmtime(full)).strftime("%Y-%m-%d %H:%M:%S")
+        except OSError:
+            date_str = None
+    return date_str, rating, note
 
 
 def group_key_for(date_str):
@@ -215,7 +367,7 @@ def scan_root(root):
             if ext not in IMAGE_EXT:
                 continue
             rel = os.path.relpath(os.path.join(dirpath, fn), root)
-            found[rel] = photo_date(root, rel, ext)
+            found[rel] = photo_meta(root, rel, ext)  # (date, rating_exif, note)
 
     with _LOCK:
         photos = _STATE.setdefault("photos", {})
@@ -227,7 +379,7 @@ def scan_root(root):
                     pg["photos"].remove(pid)
         # ajoute les nouvelles, groupe chronologique automatique
         keys = {group_key_for(photos[p].get("date")) for p in photos}
-        keys |= {group_key_for(d) for d in found.values()}
+        keys |= {group_key_for(m[0]) for m in found.values()}
         existing = {g["name"]: g for g in _STATE.setdefault("groups", [])}
         ordered_keys = sorted(k for k in keys if k != "sans-date") + \
                        (["sans-date"] if "sans-date" in keys else [])
@@ -238,10 +390,19 @@ def scan_root(root):
         for g in _STATE["groups"]:
             if g["name"] in ordered_keys:
                 g["order"] = ordered_keys.index(g["name"])
-        for rel, date_str in found.items():
+        for rel, (date_str, rating, note) in found.items():
+            gid = "g_" + re.sub(r"\W", "_", group_key_for(date_str))
             if rel not in photos:
-                gid = "g_" + re.sub(r"\W", "_", group_key_for(date_str))
-                photos[rel] = {"groupId": gid, "date": date_str, "interest": 0, "cover": False}
+                photos[rel] = {"groupId": gid, "date": date_str,
+                               "interest": rating if rating is not None else 0,
+                               "cover": False, "note": note or ""}
+            else:
+                # la note EXIF/XMP du fichier est prioritaire sur la note interne
+                if rating is not None:
+                    photos[rel]["interest"] = rating
+                photos[rel]["date"] = date_str or photos[rel].get("date")
+                if note:
+                    photos[rel]["note"] = note
         _STATE["root"] = root
         return _STATE
 
@@ -420,6 +581,26 @@ class Handler(BaseHTTPRequestHandler):
                     _STATE["root"] = body["root"]
             ok = save_state()
             return self._json({"ok": ok})
+        if url.path == "/api/rate":
+            pid = body.get("path") or ""
+            try:
+                interest = max(0, min(5, int(body.get("interest") or 0)))
+            except (TypeError, ValueError):
+                return self._json({"error": "note invalide"}, 400)
+            full = self._safe_image_path(pid)
+            if not full or pid not in _STATE.get("photos", {}):
+                return self._json({"error": "fichier interdit"}, 403)
+            with _LOCK:
+                _STATE["photos"][pid]["interest"] = interest
+            written = False
+            ext = os.path.splitext(full)[1].lower()
+            if ext in (".jpg", ".jpeg"):
+                try:
+                    written = write_xmp_rating_jpeg(full, interest)
+                except OSError as e:
+                    sys.stderr.write("[deckard] note non ecrite dans %s (%s)\n" % (pid, e))
+            save_state()
+            return self._json({"ok": True, "interest": interest, "fileWritten": written})
         if url.path == "/api/export":
             root = _STATE.get("root")
             if not root:

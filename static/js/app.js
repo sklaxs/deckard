@@ -3,6 +3,9 @@
 
 const BROWSER_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"]);
 const MIN_PER_PAGE = 3, MAX_PER_PAGE = 7, MAX_PER_DOUBLE = 14;
+const MAX_STARS = 5;  // note 0..5, alignee sur la note EXIF/XMP (xmp:Rating)
+
+let lb = { list: [], i: 0 };  // visionneuse (lightbox)
 
 let state = { version: 1, root: "", groups: [], pages: [], photos: {}, history: [] };
 let ui = { selectedGroup: null, selectedPage: null, filter: "" };
@@ -324,7 +327,8 @@ function photoCard(pid, ctx) {
     '</div>';
   const quick =
     '<div class="quick-actions">' +
-    '<button class="qa-btn qa-star" title="Intérêt (clic : 0→1→2→3→0)">★' + (rec.interest || 0) + '</button>' +
+    '<button class="qa-btn qa-preview" title="Aperçu pleine taille (🔍)">🔍</button>' +
+    '<button class="qa-btn qa-star" title="Intérêt 0–5 — clic cyclique ; réécrit la note EXIF/XMP du JPEG">★' + (rec.interest || 0) + '</button>' +
     '<button class="qa-btn qa-cover" title="Marquer pour la couverture">🖼</button>' +
     (ctx === "page" ? '<button class="qa-btn qa-out" title="Retirer de la page">↩</button>' : "") +
     '</div>';
@@ -332,7 +336,7 @@ function photoCard(pid, ctx) {
     ? '<img loading="lazy" src="' + imgUrl(pid) + '" alt="">'
     : '<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:26px">🎞️</div>';
   return '<div class="' + cls.join(" ") + '" draggable="true" data-pid="' + esc(pid) + '" data-ctx="' + ctx + '" title="' +
-    esc(pid + (rec.date ? " — " + rec.date : "")) + '">' + inner + badges + quick +
+    esc(pid + (rec.date ? " — " + rec.date : "") + (rec.note ? " — 💬 " + rec.note : "")) + '">' + inner + badges + quick +
     '<div class="pname">' + esc(pid.split("/").pop()) + (rec.date ? " · " + esc(rec.date.slice(0, 10)) : "") + '</div></div>';
 }
 
@@ -358,12 +362,37 @@ function bindPhotoCard(el) {
   });
   el.addEventListener("dragend", () => el.classList.remove("dragging"));
   const starBtn = el.querySelector(".qa-star");
-  if (starBtn) starBtn.addEventListener("click", (e) => {
+  if (starBtn) starBtn.addEventListener("click", async (e) => {
     e.stopPropagation();
     const rec = state.photos[pid];
-    rec.interest = ((rec.interest || 0) + 1) % 4;
-    pushHistory("interet", pid + " → " + (rec.interest ? "★".repeat(rec.interest) : "sans étoile"));
+    const newVal = ((rec.interest || 0) + 1) % (MAX_STARS + 1);
+    let fileWritten = false;
+    try {
+      const r = await api("/api/rate", { method: "POST", body: { path: pid, interest: newVal } });
+      rec.interest = r.interest;
+      fileWritten = r.fileWritten;
+    } catch (err) {
+      rec.interest = newVal;  // repli : note interne seulement
+      toast("Note non écrivable dans le fichier (" + err.message + ") — enregistrée dans le projet.", true);
+    }
+    if (fileWritten && newVal > 0) toast("★" + newVal + " écrit dans la note EXIF/XMP du fichier.");
+    pushHistory("interet", pid + " → " + (rec.interest ? "★".repeat(rec.interest) : "sans étoile") +
+      (fileWritten ? " (fichier mis à jour)" : ""));
     saveSoon(); render();
+  });
+  const prevBtn = el.querySelector(".qa-preview");
+  if (prevBtn) prevBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    let list;
+    if (ctx === "page") {
+      const pg = state.pages.find((p) => p.photos.includes(pid));
+      list = pg ? pg.photos.slice() : [pid];
+    } else {
+      list = sortedByDate(unassignedInGroup(ui.selectedGroup)).filter((p) =>
+        !ui.filter || p.toLowerCase().includes(ui.filter.toLowerCase()));
+      if (!list.includes(pid)) list = [pid];
+    }
+    openLightbox(list, Math.max(0, list.indexOf(pid)));
   });
   const coverBtn = el.querySelector(".qa-cover");
   if (coverBtn) coverBtn.addEventListener("click", (e) => {
@@ -558,11 +587,55 @@ async function exportBook() {
   }
 }
 
+/* ---------------- visionneuse (lightbox) ---------------- */
+
+function openLightbox(list, i) {
+  lb.list = list;
+  lb.i = i;
+  renderLb();
+  $("#lightbox").classList.remove("hidden");
+}
+
+function closeLightbox() {
+  $("#lightbox").classList.add("hidden");
+  $("#lbImg").src = "";
+}
+
+function renderLb() {
+  const pid = lb.list[lb.i];
+  if (!pid) return;
+  const rec = photoRec(pid);
+  $("#lbImg").src = imgUrl(pid);
+  $("#lbCaption").innerHTML =
+    "<b>" + esc(pid) + "</b>" +
+    (rec.date ? " · 📅 " + esc(rec.date) : "") +
+    (rec.interest ? " · " + "★".repeat(rec.interest) : "") +
+    (rec.cover ? " · 🖼 couverture" : "") +
+    (rec.note ? "<br><span class='lb-note'>💬 " + esc(rec.note) + "</span>" : "") +
+    " <span class='lb-count'>" + (lb.i + 1) + " / " + lb.list.length + "</span>";
+}
+
+function lbStep(d) {
+  if (!lb.list.length) return;
+  lb.i = (lb.i + d + lb.list.length) % lb.list.length;
+  renderLb();
+}
+
 async function init() {
   $("#scanBtn").addEventListener("click", scan);
   $("#exportBtn").addEventListener("click", exportBook);
   $("#undoBtn").addEventListener("click", undo);
   $("#rootInput").addEventListener("keydown", (e) => { if (e.key === "Enter") scan(); });
+  $("#lbClose").addEventListener("click", closeLightbox);
+  $("#lbPrev").addEventListener("click", () => lbStep(-1));
+  $("#lbNext").addEventListener("click", () => lbStep(1));
+  $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
+  document.addEventListener("keydown", (e) => {
+    if ($("#lightbox").classList.contains("hidden")) return;
+    if (e.key === "Escape") closeLightbox();
+    else if (e.key === "ArrowLeft") lbStep(-1);
+    else if (e.key === "ArrowRight") lbStep(1);
+  });
   try {
     const st = await api("/api/state");
     state = st;

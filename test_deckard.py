@@ -54,10 +54,36 @@ def exif_app1(dt_str):
     return b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
 
 
-def make_jpeg(path, dt_str=None):
+def xmp_app1(rating, desc=None):
+    """Segment APP1 XMP avec xmp:Rating et eventuellement dc:description."""
+    desc_xml = ""
+    if desc:
+        desc_xml = ('<dc:description xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                    '<rdf:Alt xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+                    '<rdf:li xml:lang="x-default">%s</rdf:li></rdf:Alt></dc:description>' % desc)
+    packet = ('<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>'
+              '<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+              '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+              '<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" '
+              'xmp:Rating="%d"/>%s</rdf:RDF></x:xmpmeta><?xpacket end="w"?>'
+              % (rating, desc_xml)).encode("utf-8")
+    payload = b"http://ns.adobe.com/xap/1.0/\x00" + packet
+    return b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+
+
+TINY_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+
+
+def make_jpeg(path, dt_str=None, xmp_rating=None, xmp_desc=None):
     data = TINY_JPEG
+    segs = b""
     if dt_str:
-        data = data[:2] + exif_app1(dt_str) + data[2:]
+        segs += exif_app1(dt_str)
+    if xmp_rating is not None:
+        segs += xmp_app1(xmp_rating, xmp_desc)
+    if segs:
+        data = data[:2] + segs + data[2:]
     with open(path, "wb") as f:
         f.write(data)
 
@@ -97,6 +123,11 @@ def main():
     for d in ("15", "20", "28"):
         make_jpeg(os.path.join(photos, "2023-01-%s familial.jpg" % d))
     make_jpeg(os.path.join(photos, "divers.jpg"))
+    # une photo deja notee 4/5 dans ses metadonnees XMP, avec un commentaire
+    make_jpeg(os.path.join(photos, "note4.jpg"), "2023:05:20 18:00:00", xmp_rating=4, xmp_desc="Belle lumiere")
+    # un PNG (pas de note XMP inscriptible)
+    with open(os.path.join(photos, "capture.png"), "wb") as f:
+        f.write(TINY_PNG)
 
     # test unitaire du parseur EXIF
     sys.path.insert(0, HERE)
@@ -119,13 +150,17 @@ def main():
         assert wait_port(), "serveur non demarre"
         code, st = http("GET", "/api/state")
         assert code == 200 and st["root"] == photos, st
-        assert len(st["photos"]) == 15, len(st["photos"])
+        assert len(st["photos"]) == 17, len(st["photos"])
+        # la note EXIF/XMP du fichier est importee et prioritaire
+        assert st["photos"]["note4.jpg"]["interest"] == 4, st["photos"]["note4.jpg"]
+        assert st["photos"]["note4.jpg"].get("note") == "Belle lumiere"
+        print("OK note EXIF/XMP importee (4 etoiles + commentaire)")
         gnames = sorted(g["name"] for g in st["groups"])
         assert gnames[:3] == ["2023-01", "2023-03", "2023-05"] and len(gnames) == 4, st["groups"]
-        print("OK scan initial : 15 photos, 4 groupes chrono")
+        print("OK scan initial : %d photos, %d groupes chrono" % (len(st["photos"]), len(st["groups"])))
 
         code, res = http("POST", "/api/scan", {"root": photos})
-        assert code == 200 and res["photos"] == 15, res
+        assert code == 200 and res["photos"] == 17, res
         print("OK /api/scan")
 
         # image + protection de chemin
@@ -176,12 +211,27 @@ def main():
         assert os.path.isfile(os.path.join(exp, "index.json"))
         print("OK export : dossier par page + page.json + couverture + index.json ->", res["dossier"])
 
-        # re-scan ne perd pas les annotations
+        # /api/rate : ecrit la note dans le XMP du JPEG + met a jour l'etat
+        code, r = http("POST", "/api/rate", {"path": "note4.jpg", "interest": 5})
+        assert code == 200 and r["ok"] and r["fileWritten"] is True, r
+        with open(os.path.join(photos, "note4.jpg"), "rb") as f:
+            head = f.read()
+        assert b'xmp:Rating="5"' in head
+        assert head[:2] == b"\xff\xd8" and srv.parse_exif_datetime(head) == "2023:05:20 18:00:00"
+        print("OK /api/rate : note 5/5 ecrite dans le XMP du JPEG (fichier toujours valide)")
+
+        # PNG : pas d'ecriture fichier, mais note interne ok
+        code, r = http("POST", "/api/rate", {"path": "capture.png", "interest": 2})
+        assert code == 200 and r["ok"] and r["fileWritten"] is False, r
+        print("OK /api/rate sur PNG : note interne seule (fichier non modifie)")
+
+        # re-scan ne perd pas les annotations, et relit la note EXIF mise a jour
         code, res = http("POST", "/api/scan", {"root": photos})
         st2 = res["state"]
         assert st2["photos"][mais[0]]["interest"] == 3
+        assert st2["photos"]["note4.jpg"]["interest"] == 5
         assert "p1" in [p["id"] for p in st2["pages"]]
-        print("OK re-scan conserve pages et annotations")
+        print("OK re-scan : annotations conservees, note EXIF relue (5 etoiles)")
 
         print("\nTOUS LES TESTS PASSENT ✔  (dossier de test : %s)" % tmp)
     finally:
