@@ -1,7 +1,18 @@
 # Deckard 🎞️
 
-**Atelier local de mise en page de livres photo** — comme les vieilles photos
-que Deckard garde sur son piano dans *Blade Runner*.
+**Genèse.** Je partais d'une bibliothèque de photos déjà organisée — souvent par
+année, avec des tags sur les personnes, des notes, parfois la géolocalisation —
+ce qui me permettait d'exporter les photos que je pressentais pour un livre photo.
+Mais à partir de là, aucune des solutions d'impression photo testées (livre photo
+Google, « Mon livre photo » de CV…) ne me permettait d'équilibrer facilement les
+photos : définir combien de photos mettre par page, garder des pages ou des doubles
+pages axées sur une thématique particulière, ou faire le choix, parmi plusieurs
+photos un peu similaires, de celle à garder sur une page. J'ai donc vibe-codé ce
+logiciel pour m'aider dans cette étape transitoire entre le classement de mes photos
+et l'import page par page dans un logiciel tiers dédié à la composition du livre.
+
+Petit clin d'œil : le nom vient de **Deckard**, dans *Blade Runner* — celui qui
+garde ses photos sur son piano. 🎹
 
 Application web **100 % locale** : backend Python (bibliothèque standard
 uniquement, aucune dépendance à installer) + frontend HTML/CSS/JavaScript
@@ -35,7 +46,7 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    La **surcharge est autorisée** : ajouter au-delà de la limite n'est plus
    bloquant, juste signalé (toast + compteur rouge). Bouton **💬** (à gauche des
    flèches ↑ ↓ d'une page) : ajoute une **tuile de texte** à la page, via une modale
-   de saisie. Sur une tuile de texte : icône **…** pour rééditer le texte, **🗑** pour
+   de saisie. Sur une tuile de texte : icône **💬** pour rééditer le texte, **🗑** pour
    la supprimer, et clic sur la tuile = la remettre dans « Photos non assignées »
    (comme une image). Bouton **⚡ Répartir auto** :
    répartit les photos non assignées du groupe en pages de 5, en respectant
@@ -80,13 +91,6 @@ Puis ouvrir <http://127.0.0.1:8765/> dans un navigateur. `Ctrl+C` pour arrêter.
    `{"type": "text"}` dans le manifeste), plus les dossiers `couverture/` (recto) et
    `quatrieme-couverture/` (verso) et un `index.json` global.
    Vous pouvez ensuite éditer chaque dossier page par page, sans rien refaire.
-
-## Raccourcis et astuces
-
-- Double-clic sur un nom de groupe : renommer. 🔀 sur un groupe : modale de fusion (cible + renommage).
-- ↑ ↓ sur une page : changer l'ordre des pages (donc la numérotation à l'export).
-- 🗑 sur une page : la supprimer (ses photos redeviennent non assignées).
-- Champ de recherche + sélecteur ★ : filtrent les photos non assignées par nom et par note.
 
 ## Structure des fichiers
 
