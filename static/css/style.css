@@ -147,8 +147,8 @@ html, body {
 
 /* ---------- grille de photos ---------- */
 .photo-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));  /* tuiles +40 % */
+  gap: 14px;
 }
 .photo-card {
   position: relative; border-radius: var(--radius); overflow: hidden;
@@ -179,14 +179,15 @@ html, body {
 .badge.cover { color: var(--accent-2); }
 .badge.backcover { color: var(--backcover); }
 .photo-card .quick-actions {
-  position: absolute; top: 6px; right: 6px; display: none; flex-direction: column; gap: 4px;
+  position: absolute; top: 6px; right: 6px; display: flex; flex-direction: column; gap: 4px;
+  opacity: .6; transition: opacity .12s;   /* boutons toujours visibles */
 }
-.photo-card:hover .quick-actions { display: flex; }
+.photo-card:hover .quick-actions { opacity: 1; }
 .qa-btn {
-  border: none; border-radius: 6px; padding: 4px 6px; font-size: 12px; cursor: pointer;
-  background: rgba(10, 12, 18, .8); color: var(--text);
+  border: none; border-radius: 6px; padding: 5px 8px; font-size: 13px; cursor: pointer;
+  background: rgba(10, 12, 18, .82); color: var(--text);
 }
-.qa-btn:hover { background: rgba(40, 46, 64, .95); }
+.qa-btn:hover { background: rgba(40, 46, 64, .98); }
 
 /* ---------- pages ---------- */
 .pages-list { display: flex; flex-direction: column; gap: 16px; }
@@ -210,7 +211,7 @@ html, body {
 .page-count.bad { color: var(--bad); }
 .page-type { font-size: 11.5px; color: var(--text-dim); }
 .page-head .spacer { flex: 1; }
-.page-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; min-height: 60px; }
+.page-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(154px, 1fr)); gap: 10px; min-height: 60px; }  /* +40 % */
 .page-photos .photo-card { aspect-ratio: 4/3; }
 .page-empty {
   grid-column: 1 / -1; text-align: center; color: var(--text-dim);
