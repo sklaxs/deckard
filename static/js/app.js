@@ -778,7 +778,8 @@ function renderLb() {
     "<b>" + esc(pid) + "</b>" +
     (rec.date ? " · 📅 " + esc(rec.date) : "") +
     (rec.interest ? " · " + "★".repeat(rec.interest) : "") +
-    (rec.cover ? " · 🖼 couverture" : "") +
+    (rec.cover ? " · 📕 couverture" : "") +
+    (rec.backCover ? " · 📗 4ème couv." : "") +
     (rec.note ? "<br><span class='lb-note'>💬 " + esc(rec.note) + "</span>" : "") +
     " <span class='lb-count'>" + (lb.i + 1) + " / " + lb.list.length + "</span>";
 }
