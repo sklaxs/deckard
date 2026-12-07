@@ -711,6 +711,10 @@ def main():
         save_state()
     else:
         load_state("")
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        sys.stderr.write("[deckard] ATTENTION : ecoute sur %s (exposition LAN) — il n'y a AUCUNE "
+                         "authentification : toute personne du reseau peut lire vos photos et modifier "
+                         "le projet. A n'utiliser que sur un reseau de confiance.\n" % args.host)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print("Deckard ecoute sur http://%s:%d/  (Ctrl+C pour arreter)" % (args.host, args.port))
     if args.root:

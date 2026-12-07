@@ -16,7 +16,9 @@ garde ses photos sur son piano. 🎹
 
 Application web **100 % locale** : backend Python (bibliothèque standard
 uniquement, aucune dépendance à installer) + frontend HTML/CSS/JavaScript
-vanilla. Le serveur n'écoute que sur **127.0.0.1** : aucune exposition réseau.
+vanilla. **Par défaut**, le serveur n'écoute que sur **127.0.0.1** (aucune exposition
+réseau). N'utilisez `--host 0.0.0.0` (LAN) que sur un réseau de confiance : il n'y a
+**aucune authentification**, le serveur avertira au démarrage.
 
 ## Lancer l'application
 
@@ -124,4 +126,6 @@ python3 test_deckard.py
 
 [MIT](LICENSE) — © 2026 sklaxs. Utilisation, modification et distribution libres
 (y compris commerciale) ; seule obligation : conserver la mention de copyright.
-Vos photos restent privées : l'application tourne 100 % en local (127.0.0.1).
+La licence porte sur le **code** uniquement. Vos photos ne quittent votre machine
+que si vous lancez vous-même le serveur sur le LAN (`--host 0.0.0.0`) : par défaut
+il n'écoute que sur 127.0.0.1, sans aucune authentification.
