@@ -119,3 +119,9 @@ test_deckard.py      test de fumée (génère de fausses photos EXIF, teste l'AP
 ```bash
 python3 test_deckard.py
 ```
+
+## Licence
+
+[MIT](LICENSE) — © 2026 sklaxs. Utilisation, modification et distribution libres
+(y compris commerciale) ; seule obligation : conserver la mention de copyright.
+Vos photos restent privées : l'application tourne 100 % en local (127.0.0.1).

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Deckard — © 2026 sklaxs — licence MIT (voir LICENSE)
 """Deckard — atelier local de mise en page de livres photo.
 
 Backend 100 % bibliotheque standard : scanne un dossier de photos, lit la
